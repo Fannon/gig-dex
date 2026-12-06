@@ -69,7 +69,7 @@ test("pasted ChordPro metadata survives saving without overriding later form edi
   await expect(page.locator(".song-page__title")).toHaveText("Revised title");
   await page.reload();
   await expect(page.locator(".song-page__key")).toHaveText("C");
-  await expect(page.locator(".tempo-indicator__label")).toHaveText("90bpm");
+  await expect(page.locator(".tempo-indicator__label")).toHaveText("90 BPM | 4/4");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Advanced (ChordPro)", exact: true }).click();
   await expect(page.locator("#advanced-content")).toHaveValue(/\{title: Revised title\}/);

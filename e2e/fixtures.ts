@@ -100,6 +100,13 @@ export async function answerConfirm(page: Page, button: string) {
   await expect(dialog).toBeHidden();
 }
 
+export async function searchLibrary(page: Page, query: string) {
+  await page.getByRole("button", { name: "Search songs & setlists", exact: true }).click();
+  const search = page.getByRole("dialog", { name: "Search library" });
+  await search.getByLabel("Search songs and setlists").fill(query);
+  return search;
+}
+
 /** WCAG contrast ratio of an element's text against its blended ancestor backgrounds. */
 export async function textContrast(locator: Locator) {
   return locator.evaluate((element) => {

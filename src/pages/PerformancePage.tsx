@@ -1,30 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ActionIcon } from "../components/ActionIcon";
 import type { LibraryWorkspaceContext } from "../components/LibraryWorkspace";
 import { SongView } from "../components/SongView";
 import { TempoIndicator } from "../components/TempoIndicator";
 import { getSetlist, getSongs, type Setlist, type Song, updateSetlist, updateSong } from "../db";
+import { useReadingPreferences } from "../hooks/useReadingPreferences";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { blockPwaUpdate } from "../pwa/lifecycle";
 import { extractMetadata } from "../utils/chordEngine";
-import { effectiveTranspose, entrySetting, occurrenceSettings, settingLabel } from "../utils/setlistSettings";
-import { tempoMeter, withSongTime } from "../utils/tempo";
+import { entrySetting, occurrenceSettings, songSettingDetails } from "../utils/setlistSettings";
+import { isValidTempo, tempoMeter, withSongTime } from "../utils/tempo";
 import "./PerformancePage.scss";
 
 type Mode = "auto" | "scroll" | "pages";
 export const PerformancePage = () => {
   const { id, listId } = useParams();
-  const { performanceHost, setPerformanceExit } = useOutletContext<LibraryWorkspaceContext>();
-  const [wide, setWide] = useState(() => window.matchMedia("(min-width: 1200px)").matches);
+  const { openLibrarySearch } = useOutletContext<LibraryWorkspaceContext>();
+  const { state: navigationState } = useLocation();
   const [tempoRunning, setTempoRunning] = useState(true);
-  useEffect(() => {
-    const media = window.matchMedia("(min-width: 1200px)");
-    const change = () => setWide(media.matches);
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, []);
   const [params, setParams] = useSearchParams();
   const requestedIndex = params.has("occurrence") ? Number(params.get("occurrence")) : undefined;
   const requested = useRef(requestedIndex);
@@ -35,7 +29,6 @@ export const PerformancePage = () => {
   const [setlist, setSetlist] = useState<Setlist>();
   const [songs, setSongs] = useState<(Song | undefined)[]>([]);
   const [order, setOrder] = useState<string[]>([]);
-  const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [index, setIndex] = useState(0);
@@ -68,7 +61,6 @@ export const PerformancePage = () => {
       setTempoRunning(true);
       setSetlist(list);
       setOrder(ids);
-      setName(list?.name ?? "Song performance");
       let saved = 0;
       try {
         const stored = JSON.parse(localStorage.getItem(sessionKey) ?? "null");
@@ -100,14 +92,14 @@ export const PerformancePage = () => {
       const next = Math.max(0, Math.min(songs.length - 1, index + delta));
       setIndex(next);
       if (next !== index) setTempoRunning(true);
-      if (params.has("occurrence")) setParams({ occurrence: String(next) }, { replace: true });
+      if (params.has("occurrence")) setParams({ occurrence: String(next) }, { replace: true, state: navigationState });
       try {
         localStorage.setItem(sessionKey, JSON.stringify({ order: JSON.stringify(order), index: next }));
       } catch {
         /* Optional preference. */
       }
     },
-    [songs.length, index, params, setParams, sessionKey, order],
+    [songs.length, index, params, setParams, sessionKey, order, navigationState],
   );
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -152,17 +144,15 @@ export const PerformancePage = () => {
   useEffect(() => {
     setReadingTranspose(song?.defaultTranspose ?? 0);
   }, [song?.id, song?.defaultTranspose]);
-  useEffect(() => {
-    const url =
-      listId && song
-        ? `/song/${song.id}?setlist=${listId}&occurrence=${index}`
-        : listId
-          ? `/setlist/${listId}`
-          : `/song/${id}`;
-    setPerformanceExit(url);
-    return () => setPerformanceExit(null);
-  }, [song, listId, id, index, setPerformanceExit]);
   const metadata = song ? extractMetadata(song.content) : undefined;
+  const subtitle = song?.subtitle?.trim() || metadata?.subtitle;
+  const [{ chordMode }] = useReadingPreferences();
+  const { key, transpose } = songSettingDetails(
+    song,
+    setlist ? setlist.songSettings?.[index] : { transpose: readingTranspose },
+    chordMode,
+  );
+  const bpm = song?.tempo ?? metadata?.tempo;
   const meter = tempoMeter(song?.time ?? metadata?.time).label;
   const saveMeter = async (time: string) => {
     if (!song || savingMeter) return;
@@ -177,54 +167,117 @@ export const PerformancePage = () => {
       setSavingMeter(false);
     }
   };
-  const docked = wide && !fullscreen && performanceHost !== null;
+  const exitUrl = listId
+    ? navigationState?.exitToSong && song
+      ? `/song/${song.id}?setlist=${listId}&occurrence=${index}`
+      : `/setlist/${listId}`
+    : `/song/${id}`;
+  const fullscreenLabel = fullscreen ? "Exit fullscreen" : "Fullscreen";
+  const showSetlistProgress = !!listId && order.length > 0;
   const bar = (
     <div className="performance-page__bar" role="toolbar" aria-label="Performance controls">
-      <Link to={listId ? `/setlist/${listId}` : `/song/${id}`}>← Exit</Link>
-      <div className="performance-page__title">
-        <div className="performance-page__caption">
-          <span title={name}>{name}</span>
-          <small>
-            {" "}
-            · {songs.length ? index + 1 : 0}/{songs.length}
-            {song
-              ? ` · ${settingLabel(song, setlist ? setlist.songSettings?.[index] : { transpose: readingTranspose })}`
-              : ""}
-          </small>
-        </div>
+      <Link to={exitUrl}>← Exit</Link>
+      <div className="performance-page__song-name">
         <h1 title={song?.title}>{song?.title ?? (loading ? "Loading…" : "Song unavailable")}</h1>
+        {subtitle && (
+          <span className="performance-page__subtitle" title={subtitle}>
+            {subtitle}
+          </span>
+        )}
       </div>
-      {song && (
-        <TempoIndicator
-          compact
-          key={`${index}:${song.id}`}
-          bpm={song.tempo ?? metadata?.tempo}
-          time={meter}
-          runningValue={tempoRunning}
-          onRunningChange={setTempoRunning}
-        />
-      )}
-      {song && (
-        <Link
-          className="performance-page__edit"
-          aria-label="Edit song"
-          title="Quick edit song"
-          to={`/song/${song.id}?edit=true&from=performance${listId ? `&setlist=${listId}&occurrence=${index}` : ""}`}
+      <div className="performance-page__status">
+        <div className="performance-page__caption">
+          {song && (
+            <>
+              <span className="performance-page__key">{key === "Unknown key" ? key : `Key ${key}`}</span>
+              {transpose !== 0 && (
+                <span className="performance-page__transpose" title="Transposition in semitones">
+                  T{transpose > 0 ? "+" : ""}
+                  {transpose}
+                </span>
+              )}
+            </>
+          )}
+        </div>
+        <div className="performance-page__actions">
+          {song &&
+            (isValidTempo(bpm) ? (
+              <TempoIndicator
+                key={`${index}:${song.id}`}
+                bpm={bpm}
+                time={meter}
+                runningValue={tempoRunning}
+                onRunningChange={setTempoRunning}
+              />
+            ) : (
+              <span className="performance-page__meter" title="Time signature">
+                {meter}
+              </span>
+            ))}
+          {song && (
+            <Link
+              className="performance-page__edit"
+              aria-label="Edit song"
+              title="Quick edit song"
+              state={navigationState}
+              to={`/song/${song.id}?edit=true&from=performance${listId ? `&setlist=${listId}&occurrence=${index}` : ""}`}
+            >
+              <ActionIcon name="edit" />
+            </Link>
+          )}
+          <button
+            className="performance-page__fullscreen"
+            type="button"
+            aria-label={fullscreenLabel}
+            title={fullscreenLabel}
+            onClick={() => void toggleFullscreen()}
+          >
+            <ActionIcon name={fullscreen ? "exitFullscreen" : "fullscreen"} />
+          </button>
+          <button
+            type="button"
+            aria-label="Performance options"
+            title="Performance options"
+            onClick={() => setOptionsOpen(true)}
+          >
+            <ActionIcon name="settings" />
+          </button>
+          {!fullscreen && (
+            <button
+              className="performance-page__search"
+              type="button"
+              aria-label="Search songs & setlists"
+              aria-haspopup="dialog"
+              aria-controls="library-search"
+              title="Search songs & setlists"
+              onClick={openLibrarySearch}
+            >
+              <ActionIcon name="search" />
+            </button>
+          )}
+        </div>
+      </div>
+      {showSetlistProgress && (
+        <div
+          className="performance-page__progress"
+          role="progressbar"
+          aria-label="Setlist progress"
+          aria-valuemin={0}
+          aria-valuenow={index + 1}
+          aria-valuemax={order.length}
+          aria-valuetext={`Song ${index + 1} of ${order.length}`}
+          title={`Song ${index + 1} of ${order.length}`}
+          style={{ "--song-count": order.length } as CSSProperties}
         >
-          <ActionIcon name="edit" />
-        </Link>
+          {order.map((songId, position) => (
+            <span
+              // Segments track positions, including repeated occurrences of the same song.
+              key={`${songId}:${position}`}
+              data-current={position === index}
+            />
+          ))}
+        </div>
       )}
-      <button className="performance-page__fullscreen" type="button" onClick={() => void toggleFullscreen()}>
-        {fullscreen ? "Exit fullscreen" : "Fullscreen"}
-      </button>
-      <button
-        type="button"
-        aria-label="Performance options"
-        title="Performance options"
-        onClick={() => setOptionsOpen(true)}
-      >
-        ⚙
-      </button>
     </div>
   );
   return (
@@ -257,7 +310,7 @@ export const PerformancePage = () => {
       <span className="sr-only" id="performance-navigation-help">
         Use Left or Up for the previous song, Right or Down for the next song, or swipe left/right.
       </span>
-      {docked ? createPortal(bar, performanceHost) : bar}
+      {bar}
       <dialog
         ref={optionsDialog}
         className="performance-page__options"
@@ -281,7 +334,7 @@ export const PerformancePage = () => {
             void toggleFullscreen();
           }}
         >
-          {fullscreen ? "Exit fullscreen" : "Fullscreen"}
+          {fullscreenLabel}
         </button>
         <button type="button" aria-pressed={awake.enabled} onClick={awake.toggle}>
           Keep screen awake
@@ -345,7 +398,7 @@ export const PerformancePage = () => {
         <SongView
           key={`${sessionKey}:${index}:${song.id}:${mode}`}
           content={song.content}
-          transposeValue={setlist ? effectiveTranspose(song, setlist.songSettings?.[index]) : readingTranspose}
+          transposeValue={transpose}
           onTransposeChange={
             setlist
               ? (transpose) => {
@@ -370,6 +423,11 @@ export const PerformancePage = () => {
               ? "This song is missing from your library. Use arrow keys or swipe to continue."
               : "This setlist has no songs yet."}
         </p>
+      )}
+      {showSetlistProgress && (
+        <span className="performance-page__position" aria-hidden="true">
+          {index + 1}/{order.length}
+        </span>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { type BrowserContext, expect, test } from "@playwright/test";
+import { searchLibrary } from "./fixtures";
 
 for (const theme of ["black", "light"]) {
   test(`navbar shows syncing, failure, recovery and disconnect in ${theme}`, async ({ page, context }) => {
@@ -50,8 +51,7 @@ for (const theme of ["black", "light"]) {
       .toBeGreaterThanOrEqual(1);
     await page.screenshot({ path: `reports/settings/sync-running-${theme}-1280.png` });
     await page.setViewportSize({ width: 390, height: 844 });
-    const sidebar = page.getByRole("button", { name: "Toggle sidebar", exact: true });
-    if ((await sidebar.getAttribute("aria-expanded")) === "true") await sidebar.click();
+    await expect(page.getByRole("button", { name: "Toggle sidebar", exact: true })).toHaveCount(0);
     await host.getByRole("heading").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `reports/settings/sync-running-${theme}-390.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -297,7 +297,9 @@ test("Dropbox exchanges songs, repeated setlists and deletions between devices a
     await second.goto("./settings?section=sync");
     const host = second.getByRole("region", { name: "Dropbox sync", exact: true });
     await expect(host.getByRole("button", { name: "Sync now", exact: true })).toBeEnabled();
-    await expect(second.locator("#sidebar-songs .library-sidebar__links strong")).toHaveText("Harbor – Köln");
+    const secondSearch = await searchLibrary(second, "Harbor – Köln");
+    await expect(secondSearch.getByRole("link", { name: /Harbor – Köln/ })).toBeVisible();
+    await second.keyboard.press("Escape");
     const received = await second.evaluate(
       async ({ base, ids }) => {
         const db = await import(`${base}src/db.ts`);
@@ -330,7 +332,9 @@ test("Dropbox exchanges songs, repeated setlists and deletions between devices a
     expect(files.size).toBe(3);
     await page.goto("./settings?section=sync");
     const firstHost = page.getByRole("region", { name: "Dropbox sync", exact: true });
-    await expect(page.locator("#sidebar-songs .library-sidebar__links strong")).toHaveText("Harbor revised");
+    const firstSearch = await searchLibrary(page, "Harbor revised");
+    await expect(firstSearch.getByRole("link", { name: /Harbor revised/ })).toBeVisible();
+    await page.keyboard.press("Escape");
     await firstHost.getByRole("button", { name: "Sync now", exact: true }).click();
     await expect(firstHost.getByRole("button", { name: "Sync now", exact: true })).toBeEnabled();
     expect(files.size).toBe(3);
@@ -346,7 +350,6 @@ test("Dropbox exchanges songs, repeated setlists and deletions between devices a
     await expect.poll(() => files.size).toBe(5);
     await firstHost.getByRole("button", { name: "Sync now", exact: true }).click();
     await expect(firstHost.getByRole("button", { name: "Sync now", exact: true })).toBeEnabled();
-    await expect(page.locator("#sidebar-songs .library-sidebar__links a")).toHaveCount(0);
     const remaining = await page.evaluate(
       async ({ base, id }) => {
         const db = await import(`${base}src/db.ts`);

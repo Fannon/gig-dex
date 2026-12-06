@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { seedLibrary } from "./fixtures";
+import { searchLibrary, seedLibrary } from "./fixtures";
 
 interface FolderFixture {
   permission: PermissionState;
@@ -66,7 +66,9 @@ test("folder picker connects, survives reload, handles denied permission and swi
   await host.getByText("Recent activity", { exact: true }).click();
   await expect(page.getByRole("region", { name: "Local Folder sync activity" })).toContainText("permission denied");
   await expect(activity).toContainText("No changes sent or received.");
-  await expect(page.locator("#sidebar-songs .library-sidebar__links a")).toHaveCount(2);
+  const search = await searchLibrary(page, "Fixture Band");
+  await expect(search.locator('[data-type="Song"]')).toHaveCount(2);
+  await page.keyboard.press("Escape");
   await page.evaluate(() => {
     const state = (window as unknown as { folderFixture: FolderFixture }).folderFixture;
     state.permission = "granted";
@@ -81,7 +83,7 @@ test("folder picker connects, survives reload, handles denied permission and swi
   await page.getByText("Configure Dropbox", { exact: true }).click();
   await page.screenshot({ path: "reports/local-folder/settings-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Toggle sidebar", exact: true })).toHaveCount(0);
   await page.screenshot({ path: "reports/local-folder/settings-phone.png", fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   for (const button of await host.locator("button").all()) {
@@ -166,7 +168,8 @@ test("connected folder pulls a new song automatically when the app opens", async
     await writable.close();
   });
   await page.reload();
-  await expect(page.locator("#sidebar-songs").getByRole("link", { name: /Remote startup song/ })).toBeVisible();
+  const search = await searchLibrary(page, "Remote startup song");
+  await expect(search.getByRole("link", { name: /Remote startup song/ })).toBeVisible();
 });
 
 test("runtime Client IDs enable cloud hosts without rebuilding, persist, and reject invalid values", async ({

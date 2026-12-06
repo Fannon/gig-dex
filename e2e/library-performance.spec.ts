@@ -153,7 +153,7 @@ test("performance reads only requested songs and preserves repeated and missing 
   await expect(page.getByRole("heading", { name: "Song 001", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("heading", { name: "Song 000", exact: true })).toBeVisible();
-  await expect(page.locator(".performance-page__caption")).toContainText("3/4");
+  await expect(page.locator(".performance-page__position")).toHaveText("3/4");
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("heading", { name: "Song unavailable", exact: true })).toBeVisible();
   expect(await reads(page)).toEqual(set);

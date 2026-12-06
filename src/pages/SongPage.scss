@@ -25,6 +25,7 @@
 
   &__header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
     padding: 0.5rem 1rem;
@@ -38,7 +39,7 @@
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    flex: 1;
+    flex: 1 1 18rem;
     min-width: 0;
     flex-wrap: wrap;
   }
@@ -51,6 +52,11 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+
+    &--reading {
+      font-size: 1.45rem;
+      line-height: 1.2;
+    }
   }
 
   &__artist {
@@ -543,13 +549,14 @@
 .song-page__btn { padding-inline: .55rem; white-space: nowrap; }
 .song-page__set-message { font-size: .75rem; color: var(--text-secondary); }
 @media (max-width: 650px) {
- .song-page__header { flex-wrap: wrap; .song-page__title-row { flex-basis: 100%; } }
- .song-page__actions { margin-left: auto; }
+ .song-page__title-row { flex-basis: 100%; }
+ .song-page__title--reading { font-size: 1.3rem; }
  .song-page__set-message { flex-basis: 100%; }
 }
 
-.song-page__actions { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.song-page__actions { flex-wrap: wrap; min-width: 0; max-width: 100%; margin-inline-start: auto; }
 .song-page__btn { min-height: 38px; svg { flex-shrink: 0; } }
+.song-page__btn--setlist { min-width: 38px; justify-content: center; svg { width: 20px; height: 20px; } }
 
 .song-page__set-count { font-size: .75rem; color: var(--accent-color, #a78bfa); white-space: nowrap; }
 

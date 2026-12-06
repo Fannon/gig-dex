@@ -1,11 +1,72 @@
-.tempo-indicator { display: inline-flex; align-items: center; gap: .65rem; min-height: 38px; padding: .4rem .65rem; background: #24243b; border: 1px solid #585174; border-radius: 8px; color: #d6d1ff; font-size: .8rem; cursor: pointer;
-  &__dots { display: flex; gap: 5px; > span { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; background: #ffffff30; &.active { background: #fbbf24; box-shadow: 0 0 5px #fbbf2480; } } }
+.tempo-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  min-height: 38px;
+  padding: .25rem .55rem;
+  background: #24243b;
+  border: 1px solid #585174;
+  border-radius: 8px;
+  color: #d6d1ff;
+  font-size: .8rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &__label { white-space: nowrap; }
+
+  &__dots {
+    display: flex;
+    gap: 4px;
+
+    > span {
+      flex-shrink: 0;
+      inline-size: clamp(8px, 1.1vw, 16px);
+      block-size: 24px;
+      border-radius: 3px;
+      background: #ffffff30;
+
+      &.active { background: #fbbf24; box-shadow: 0 0 5px #fbbf2480; }
+      &[data-first=true] {
+        border: 1px solid #67e8f9;
+        &.active { background: #22d3ee; box-shadow: 0 0 6px #22d3ee80; }
+      }
+    }
+  }
 }
-.tempo-indicator__dots { flex-wrap: wrap; max-width: 112px; > span[data-first=true] { border: 1px solid #67e8f9; &.active { background: #22d3ee; box-shadow: 0 0 6px #22d3ee80; } } }
-@media (max-width: 650px) { .performance-page .tempo-indicator { font-size: .65rem; gap: .35rem; .tempo-indicator__dots { gap: 3px; max-width: 72px; > span { width: 6px; height: 6px; } } } }
-.tempo-indicator__label { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; small { font-size: .65rem; color: #b8b5d5; } }
 
-.tempo-indicator__label { display: block; }
+@media (max-width: 650px) {
+  .tempo-indicator {
+    gap: .4rem;
+    padding-inline: .4rem;
+    font-size: .7rem;
 
-.song-page .tempo-indicator--badge { min-height: 0; padding: .2rem .5rem; gap: .5rem; border: 0; border-radius: 12px; background: #134044; color: #99e5dc; font-size: .75rem; font-weight: 500; }
+    .tempo-indicator__label { text-align: center; }
+    .tempo-indicator__meter { display: block; margin-top: .15rem; }
+    .tempo-indicator__separator { display: none; }
+    .tempo-indicator__dots {
+      gap: 2px;
+      max-inline-size: 4rem;
+
+      > span {
+        flex: 0 1 9px;
+        block-size: 23px;
+      }
+    }
+  }
+}
+
+.song-page .tempo-indicator--badge {
+  gap: .45rem;
+  border: 0;
+  background: #134044;
+  color: #99e5dc;
+  font-size: .75rem;
+  font-weight: 500;
+
+  .tempo-indicator__dots > span {
+    inline-size: 9px;
+    block-size: 17px;
+  }
+}
 :root[data-reading-theme=light] .app-shell .tempo-indicator--badge { background: #d4e6df; color: #256153; .tempo-indicator__label { color: #256153; } }

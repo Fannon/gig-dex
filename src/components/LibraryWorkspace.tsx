@@ -44,8 +44,7 @@ export interface LibraryWorkspaceContext {
   libraryLoading: boolean;
   libraryError: string;
   refreshLibrary: () => void;
-  performanceHost: HTMLDivElement | null;
-  setPerformanceExit: (url: string | null) => void;
+  openLibrarySearch: () => void;
   currentSetlistId: string | undefined;
   currentSetlist: Setlist | undefined;
   setlists: Setlist[];
@@ -56,8 +55,6 @@ export interface LibraryWorkspaceContext {
 export function LibraryWorkspace() {
   const location = useLocation();
   const pwaIssue = !!usePwaState().error;
-  const [performanceHost, setPerformanceHost] = useState<HTMLDivElement | null>(null);
-  const [performanceExit, setPerformanceExit] = useState<string | null>(null);
   const navigate = useNavigate();
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = Number(readPreference("sidebar-width", "240"));
@@ -91,11 +88,15 @@ export function LibraryWorkspace() {
   const [songQuery, setSongQuery] = useState("");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const openLibrarySearch = useCallback(() => setSearchOpen(true), []);
   const dragged = useRef<{ songId?: string; index?: number; listId?: string } | null>(null);
   const [dropSlot, setDropSlot] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const performance = location.pathname.startsWith("/perform/");
+  const setlistsPage = /^\/setlists?(?:\/|$)/.test(location.pathname);
+  const sidebarAvailable = !performance && !setlistsPage && !/^\/settings\/?$/.test(location.pathname);
+  const sidebarVisible = open && sidebarAvailable;
   const refresh = useCallback(() => {
     const sequence = ++refreshSequence.current;
     void Promise.all([getAllSongs(), getAllSetlists()])
@@ -286,8 +287,7 @@ export function LibraryWorkspace() {
       libraryLoading,
       libraryError,
       refreshLibrary: refresh,
-      performanceHost,
-      setPerformanceExit,
+      openLibrarySearch,
       currentSetlistId: current?.id,
       currentSetlist: current,
       setlists: lists,
@@ -299,7 +299,7 @@ export function LibraryWorkspace() {
       libraryLoading,
       libraryError,
       refresh,
-      performanceHost,
+      openLibrarySearch,
       current,
       lists,
       songSetCounts,
@@ -356,117 +356,113 @@ export function LibraryWorkspace() {
   };
   return (
     <>
-      <header className="workspace-topbar" data-performance={performance}>
-        <button
-          type="button"
-          aria-label="Toggle sidebar"
-          aria-controls="library-sidebar"
-          aria-expanded={open && !performance}
-          onClick={() => {
-            if (performance) {
-              setOpen(true);
-              remember("sidebar-open", "true");
-              navigate(
-                performanceExit ??
-                  location.pathname.replace("/perform/setlist/", "/setlist/").replace("/perform/song/", "/song/"),
-              );
-              return;
+      {!performance && (
+        <header className="workspace-topbar">
+          {sidebarAvailable && (
+            <button
+              type="button"
+              aria-label="Toggle sidebar"
+              aria-controls="library-sidebar"
+              aria-expanded={sidebarVisible}
+              onClick={() => {
+                const value = !open;
+                setOpen(value);
+                remember("sidebar-open", String(value));
+              }}
+            >
+              ☰
+            </button>
+          )}
+          <Link to="/" className="workspace-brand home-page__title">
+            Gig-Dex
+          </Link>
+          <nav aria-label="Main navigation">
+            <NavLink to="/" end className={location.pathname.startsWith("/song/") ? "active" : undefined}>
+              <ActionIcon name="songs" />
+              Songs
+            </NavLink>
+            <NavLink to="/setlists" className={setlistsPage ? "active" : undefined}>
+              <ActionIcon name="setlists" />
+              Setlists
+            </NavLink>
+            <NavLink to={pwaIssue ? "/settings?section=offline" : "/settings"} aria-label="Settings" title="Settings">
+              <ActionIcon name="settings" />
+              {pwaIssue && (
+                <span className="workspace-sync-alert" title="Offline app needs attention">
+                  !
+                </span>
+              )}
+            </NavLink>
+          </nav>
+          <Link
+            to="/settings?section=sync"
+            onClick={(event) => {
+              const paused = syncHosts.find(({ provider }) => provider.needsPermission?.());
+              if (!paused || syncRunning) return;
+              // One tap resumes folder sync: ask for access within this click, then sync.
+              event.preventDefault();
+              void paused.provider
+                .authenticate()
+                .then(() => paused.manager.sync())
+                .catch(() => navigate("/settings?section=sync"));
+            }}
+            className="workspace-sync-link"
+            data-syncing={syncRunning}
+            data-needs-attention={syncNeedsAttention}
+            data-configured={syncConfigured}
+            aria-label={
+              syncRunning
+                ? "Syncing library — open sync settings"
+                : folderPaused
+                  ? "Folder sync paused — allow folder access"
+                  : syncNeedsAttention
+                    ? "Sync needs attention — open sync settings"
+                    : syncConfigured
+                      ? "Sync settings"
+                      : "Sync settings — no sync connected"
             }
-            const value = !open;
-            setOpen(value);
-            remember("sidebar-open", String(value));
-          }}
-        >
-          ☰
-        </button>
-        <Link to="/" className="workspace-brand home-page__title">
-          Gig-Dex
-        </Link>
-        <nav aria-label="Main navigation">
-          <NavLink to="/" end className={location.pathname.startsWith("/song/") ? "active" : undefined}>
-            Songs
-          </NavLink>
-          <NavLink to="/setlists" className={location.pathname.startsWith("/setlist/") ? "active" : undefined}>
-            Setlists
-          </NavLink>
-          <NavLink to={pwaIssue ? "/settings?section=offline" : "/settings"}>
-            Settings
-            {pwaIssue && (
-              <span className="workspace-sync-alert" title="Offline app needs attention">
+            title={
+              syncRunning
+                ? syncProgress || "Syncing library"
+                : folderPaused
+                  ? "Folder sync paused. Select to allow access to the folder again."
+                  : syncNeedsAttention
+                    ? "Sync needs attention"
+                    : syncConfigured
+                      ? "Sync settings"
+                      : "No sync connected"
+            }
+          >
+            <ActionIcon name="sync" />
+            {syncNeedsAttention && (
+              <span className="workspace-sync-alert" aria-hidden="true">
                 !
               </span>
             )}
-          </NavLink>
-        </nav>
-        <Link
-          to="/settings?section=sync"
-          onClick={(event) => {
-            const paused = syncHosts.find(({ provider }) => provider.needsPermission?.());
-            if (!paused || syncRunning) return;
-            // One tap resumes folder sync: ask for access within this click, then sync.
-            event.preventDefault();
-            void paused.provider
-              .authenticate()
-              .then(() => paused.manager.sync())
-              .catch(() => navigate("/settings?section=sync"));
-          }}
-          className="workspace-sync-link"
-          data-syncing={syncRunning}
-          data-needs-attention={syncNeedsAttention}
-          data-configured={syncConfigured}
-          aria-label={
-            syncRunning
-              ? "Syncing library — open sync settings"
-              : folderPaused
-                ? "Folder sync paused — allow folder access"
-                : syncNeedsAttention
-                  ? "Sync needs attention — open sync settings"
-                  : syncConfigured
-                    ? "Sync settings"
-                    : "Sync settings — no sync connected"
-          }
-          title={
-            syncRunning
-              ? syncProgress || "Syncing library"
-              : folderPaused
-                ? "Folder sync paused. Select to allow access to the folder again."
-                : syncNeedsAttention
-                  ? "Sync needs attention"
-                  : syncConfigured
-                    ? "Sync settings"
-                    : "No sync connected"
-          }
-        >
-          <ActionIcon name="sync" />
-          {syncNeedsAttention && (
-            <span className="workspace-sync-alert" aria-hidden="true">
-              !
-            </span>
-          )}
-        </Link>
-        <PwaStatus />
-        {performance && <div className="workspace-performance" ref={setPerformanceHost} />}
-        <button
-          className="workspace-search-button"
-          type="button"
-          aria-label="Search songs & setlists"
-          aria-haspopup="dialog"
-          aria-controls="library-search"
-          aria-expanded={searchOpen}
-          title="Search songs & setlists (Ctrl+K / ⌘K)"
-          onClick={() => setSearchOpen(true)}
-        >
-          <ActionIcon name="search" />
-          <span className="workspace-search-button__label">Search</span>
-          <kbd>{searchShortcut}</kbd>
-        </button>
-      </header>
+          </Link>
+          <PwaStatus />
+          <button
+            className="workspace-search-button"
+            type="button"
+            aria-label="Search songs & setlists"
+            aria-haspopup="dialog"
+            aria-controls="library-search"
+            aria-expanded={searchOpen}
+            title="Search songs & setlists (Ctrl+K / ⌘K)"
+            onClick={openLibrarySearch}
+          >
+            <ActionIcon name="search" />
+            <span className="workspace-search-button__label">Search</span>
+            <kbd>{searchShortcut}</kbd>
+          </button>
+        </header>
+      )}
       <div
         className="workspace-body"
-        data-sidebar={open && !performance}
+        data-sidebar={sidebarVisible}
         style={{ "--sidebar-width": `${sidebarWidth}px` } as CSSProperties}
       >
-        {open && !performance && (
+        {sidebarVisible && (
           <>
             <button
               className="workspace-backdrop"

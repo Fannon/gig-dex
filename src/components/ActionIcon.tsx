@@ -1,6 +1,15 @@
 const paths = {
   add: "M12 5v14M5 12h14",
   remove: "M5 12h14",
+  songs:
+    "M9 18V5l12-2v13M9 9l12-2M9 18c0 1.1-1.3 2-3 2s-3-.9-3-2 1.3-2 3-2 3 .9 3 2ZM21 16c0 1.1-1.3 2-3 2s-3-.9-3-2 1.3-2 3-2 3 .9 3 2Z",
+  setlists: "M8 5h12M8 12h12M8 19h12M4 5h.01M4 12h.01M4 19h.01",
+  setlistAdd: "M8 5h12M8 12h7M8 19h4M4 5h.01M4 12h.01M4 19h.01M15 17h8m-4-4v8",
+  setlistRemove: "M8 5h12M8 12h7M8 19h4M4 5h.01M4 12h.01M4 19h.01M15 17h8",
+  fullscreen: "M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5",
+  exitFullscreen: "M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5",
+  settings:
+    "M10 3h4l.5 2.4 1.6.9 2.3-.8 2 3.5-1.8 1.6v1.8l1.8 1.6-2 3.5-2.3-.8-1.6.9L14 20h-4l-.5-2.4-1.6-.9-2.3.8-2-3.5 1.8-1.6v-1.8L3.6 9l2-3.5 2.3.8 1.6-.9L10 3Zm2 5.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
   edit: "M15 5l4 4M4 20l4-1L20 7a3 3 0 0 0-4-4L5 15z",
   perform: "M8 4l12 8-12 8z",
   delete: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7",
