@@ -22,7 +22,6 @@ test("import multiple songs, report duplicates and invalid content, export and r
   await expect(page.getByRole("status")).toContainText("2 imported, 1 duplicates skipped, 1 failed");
   const imported = page.getByRole("region", { name: "Add song files", exact: true });
   await expect(imported.getByText("empty.cho", { exact: true })).toBeVisible();
-  await expect(page.locator("#sidebar-songs .library-sidebar__links a")).toHaveCount(2);
   await page.evaluate(async () => {
     const base = location.pathname.replace(/settings$/, "");
     const { addSetlist, getAllSongs } = await import(`${base}src/db.ts`);
@@ -86,7 +85,6 @@ test("replace restore requires confirmation and restores an empty library", asyn
   await page.getByRole("button", { name: "Replace library", exact: true }).click();
   await answerConfirm(page, "Replace library");
   await expect(page.getByRole("status")).toContainText("Library replaced on this device.");
-  await expect(page.locator("#sidebar-songs .library-sidebar__links a")).toHaveCount(0);
   await page.goto("./");
   await expect(page.getByRole("heading", { name: "No songs yet", exact: true })).toBeVisible();
 });

@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { createPortal } from "react-dom";
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { ActionIcon } from "../components/ActionIcon";
+import type { LibraryWorkspaceContext } from "../components/LibraryWorkspace";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import {
   addSetlist,
@@ -33,7 +36,7 @@ import "./SetlistsPage.scss";
 
 const SongView = lazy(() => import("../components/SongView").then((module) => ({ default: module.SongView })));
 
-type Panel = "library" | "content" | "preview";
+type Panel = "content" | "preview";
 type Draft = {
   id?: string;
   name: string;
@@ -48,6 +51,7 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
 export const SetlistsPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { sidebarHost, sidebarOpen, setSidebarOpen } = useOutletContext<LibraryWorkspaceContext>();
   const [searchParams] = useSearchParams();
   const routeSongIndex = Number(searchParams.get("song") ?? 0);
   const [setlists, setSetlists] = useState<Setlist[]>([]);
@@ -60,9 +64,10 @@ export const SetlistsPage = () => {
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
   const [tag, setTag] = useState("");
   const [sort, setSort] = useState("updated");
-  const [panel, setPanel] = useState<Panel>("library");
+  const [panel, setPanel] = useState<Panel>("content");
   const [songIndex, setSongIndex] = useState(0);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const [previewControls, setPreviewControls] = useState<HTMLDivElement | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [addingSongs, setAddingSongs] = useState(false);
   const [songSearch, setSongSearch] = useState("");
@@ -70,6 +75,9 @@ export const SetlistsPage = () => {
   useEffect(() => {
     setSearch(routeQuery);
   }, [routeQuery]);
+  useEffect(() => {
+    if (!id && window.matchMedia("(max-width: 800px)").matches) setSidebarOpen(true);
+  }, [id, setSidebarOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -155,6 +163,7 @@ export const SetlistsPage = () => {
     navigate(`/setlist/${listId}${params.size ? `?${params}` : ""}`);
     setSongIndex(0);
     setPanel("content");
+    if (window.matchMedia("(max-width: 800px)").matches) setSidebarOpen(false);
   };
   // Route navigation (including browser Back) resets occurrence selection.
   // biome-ignore lint/correctness/useExhaustiveDependencies: Route identity resets selection.
@@ -263,7 +272,7 @@ export const SetlistsPage = () => {
       setSetlists(remaining);
       navigate(remaining.length ? `/setlist/${remaining[remaining.length - 1].id}` : "/setlists");
       setSongIndex(0);
-      setPanel("library");
+      setPanel("content");
     });
   };
   const reorder = (from: number, to: number) =>
@@ -332,13 +341,192 @@ export const SetlistsPage = () => {
     setDropSlot(slot);
   };
 
+  const setlistLibrary = (
+    <section className="setlists-sidebar" aria-label="Setlist library">
+      <div className="library-sidebar__heading-row">
+        <h2 className="library-sidebar__heading">
+          <span>Setlists</span>
+          <span>{setlists.length}</span>
+        </h2>
+        <button
+          type="button"
+          className="library-sidebar__add"
+          aria-label="New setlist"
+          title="New setlist"
+          onClick={() => openNewDraft()}
+        >
+          +
+        </button>
+      </div>
+      <div className="library-sidebar__panel setlists-sidebar__panel">
+        <div className="setlists-sidebar__filters">
+          <label className="sr-only" htmlFor="setlist-search">
+            Search setlists
+          </label>
+          <input
+            id="setlist-search"
+            type="search"
+            placeholder="Name, date, or #tag…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <div className="setlists-sidebar__filter-row">
+            <label>
+              <span>Sort</span>
+              <select aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value)}>
+                <option value="updated">Recently updated</option>
+                <option value="date">Gig date (newest first)</option>
+                <option value="name">Name A–Z</option>
+                <option value="name-desc">Name Z–A</option>
+                <option value="songs">Most songs</option>
+              </select>
+            </label>
+            <label>
+              <span>Tags</span>
+              <select aria-label="Tags" value={tag} onChange={(event) => setTag(event.target.value)}>
+                <option value="">All tags</option>
+                {tags.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+        <div className="library-sidebar__links setlists-sidebar__list">
+          {loading ? (
+            <p className="setlists-sidebar__empty">Loading setlists…</p>
+          ) : !setlists.length ? (
+            <div className="setlists-sidebar__empty">
+              <h3>No setlists yet</h3>
+              <p>Create a setlist for your next gig.</p>
+              <button type="button" className="setlists-sidebar__create" onClick={() => openNewDraft()}>
+                Create setlist
+              </button>
+            </div>
+          ) : !filtered.length ? (
+            <p className="setlists-sidebar__empty">No matching setlists. Try another name or tag.</p>
+          ) : (
+            filtered.map((list) => (
+              <button
+                type="button"
+                key={list.id}
+                className="setlists-page__item"
+                aria-pressed={selected?.id === list.id}
+                onClick={() => select(list.id)}
+              >
+                <h3>{list.name}</h3>
+                <small>
+                  {list.songIds.length} {list.songIds.length === 1 ? "song" : "songs"} ·{" "}
+                  {list.date ? displayCalendarDate(list.date) : new Date(list.lastModified).toLocaleDateString()}
+                </small>
+                {list.description && <small className="setlists-page__description">{list.description}</small>}
+                {!!list.tags?.length && (
+                  <span className="setlists-page__tags">
+                    {list.tags.map((value) => (
+                      <span key={value}>{value}</span>
+                    ))}
+                  </span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </section>
+  );
+
   return (
     <div className="setlists-page" data-panel={panel}>
+      {sidebarHost && createPortal(setlistLibrary, sidebarHost)}
       <header className="setlists-page__header">
-        <h1>Setlists</h1>
-        <button type="button" className="setlists-page__add primary" onClick={() => openNewDraft()}>
-          New setlist
-        </button>
+        {selected ? (
+          <>
+            <div className="setlists-page__title-row">
+              <h1 className="setlists-page__title">{selected.name}</h1>
+              <span className="setlists-page__meta">
+                {selected.songIds.length} {selected.songIds.length === 1 ? "song" : "songs"}
+              </span>
+              {selected.date && (
+                <time className="setlists-page__meta" dateTime={selected.date}>
+                  {displayCalendarDate(selected.date)}
+                </time>
+              )}
+              {!!selected.tags?.length && (
+                <div className="setlists-page__tags setlists-page__tags--inline">
+                  {selected.tags.map((value) => (
+                    <span key={value}>{value}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="setlists-page__actions">
+              {selected.songIds.length > 0 && (
+                <Link
+                  className="setlists-page__btn setlists-page__btn--secondary setlists-page__btn--icon setlists-page__print"
+                  to={`/print/setlist/${selected.id}`}
+                  aria-label="Print"
+                  title="Print setlist or save as PDF"
+                >
+                  <ActionIcon name="print" />
+                </Link>
+              )}
+              <button
+                type="button"
+                className="setlists-page__btn setlists-page__btn--secondary setlists-page__btn--icon"
+                disabled={busy}
+                aria-label="Duplicate"
+                title="Duplicate setlist"
+                onClick={duplicate}
+              >
+                <ActionIcon name="copy" />
+              </button>
+              <button
+                type="button"
+                className="setlists-page__btn setlists-page__btn--secondary"
+                disabled={busy}
+                onClick={() =>
+                  setDraft({
+                    id: selected.id,
+                    name: selected.name,
+                    tags: selected.tags?.join(", ") ?? "",
+                    description: selected.description ?? "",
+                    date: selected.date ?? "",
+                  })
+                }
+              >
+                <ActionIcon name="edit" />
+                Edit
+              </button>
+              {selected.songIds.length > 0 && (
+                <Link
+                  className="setlists-page__btn setlists-page__btn--secondary setlists-page__perform"
+                  to={`/perform/setlist/${selected.id}`}
+                >
+                  <ActionIcon name="perform" />
+                  Perform
+                </Link>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="setlists-page__title-row">
+              <h1 className="setlists-page__title">Setlists</h1>
+            </div>
+            {!sidebarOpen && (
+              <div className="setlists-page__actions">
+                <button
+                  type="button"
+                  className="setlists-page__btn setlists-page__btn--primary"
+                  onClick={() => openNewDraft()}
+                >
+                  <ActionIcon name="add" />
+                  New setlist
+                </button>
+              </div>
+            )}
+          </>
+        )}
       </header>
       {error && !draft && !addingSongs && (
         <p className="setlists-page__error" role="alert">
@@ -346,9 +534,17 @@ export const SetlistsPage = () => {
         </p>
       )}
       <nav className="setlists-page__tabs" aria-label="Setlist panels">
+        <button
+          type="button"
+          className="setlists-page__tab-library"
+          aria-controls="library-sidebar"
+          aria-expanded={sidebarOpen}
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+        >
+          Setlists
+        </button>
         {(
           [
-            ["library", "Setlists"],
             ["content", "Songs"],
             ["preview", "Preview"],
           ] as const
@@ -359,149 +555,28 @@ export const SetlistsPage = () => {
         ))}
       </nav>
       <main className="setlists-page__workspace" aria-busy={loading}>
-        <section className="setlists-page__library" aria-label="Setlist library">
-          <div className="setlists-page__panel-heading">
-            <h2>Your setlists</h2>
-            <span>{setlists.length}</span>
-          </div>
-          <div className="setlists-page__filters">
-            <label className="sr-only" htmlFor="setlist-search">
-              Search setlists
-            </label>
-            <input
-              id="setlist-search"
-              type="search"
-              placeholder="Search names, tags, descriptions…"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <div className="setlists-page__filter-row">
-              <label>
-                Sort
-                <select aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value)}>
-                  <option value="updated">Recently updated</option>
-                  <option value="date">Gig date (newest first)</option>
-                  <option value="name">Name A–Z</option>
-                  <option value="name-desc">Name Z–A</option>
-                  <option value="songs">Most songs</option>
-                </select>
-              </label>
-              <label>
-                Tags
-                <select aria-label="Tags" value={tag} onChange={(event) => setTag(event.target.value)}>
-                  <option value="">All tags</option>
-                  {tags.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </div>
-          <div className="setlists-page__list">
-            {loading ? (
-              <p className="setlists-page__empty">Loading setlists…</p>
-            ) : !setlists.length ? (
-              <div className="setlists-page__empty">
-                <h3>No setlists yet</h3>
-                <p>Create a setlist for your next gig.</p>
-                <button type="button" className="primary" onClick={() => openNewDraft()}>
-                  Create setlist
-                </button>
-              </div>
-            ) : !filtered.length ? (
-              <p className="setlists-page__empty">No matching setlists. Try another name or tag.</p>
-            ) : (
-              filtered.map((list) => (
-                <button
-                  type="button"
-                  key={list.id}
-                  className="setlists-page__item"
-                  aria-pressed={selected?.id === list.id}
-                  onClick={() => select(list.id)}
-                >
-                  <h3>{list.name}</h3>
-                  <p>
-                    {list.songIds.length} {list.songIds.length === 1 ? "song" : "songs"} ·{" "}
-                    {list.date ? displayCalendarDate(list.date) : new Date(list.lastModified).toLocaleDateString()}
-                  </p>
-                  {list.description && <p className="setlists-page__description">{list.description}</p>}
-                  <div className="setlists-page__tags">
-                    {list.tags?.map((value) => (
-                      <span key={value}>{value}</span>
-                    ))}
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
-        </section>
         <section className="setlists-page__content" aria-label="Setlist content">
           {selected ? (
             <>
-              <div className="setlists-page__detail-header">
-                <div className="setlists-page__eyebrow">
-                  SETLIST · {selected.songIds.length} {selected.songIds.length === 1 ? "SONG" : "SONGS"}
-                  {selected.date && (
-                    <>
-                      {" "}
-                      · <time dateTime={selected.date}>{displayCalendarDate(selected.date)}</time>
-                    </>
-                  )}
+              <div className="setlists-page__pane-header">
+                <div className="setlists-page__pane-heading">
+                  <h2>Songs</h2>
+                  <span className="setlists-page__pane-count">{selected.songIds.length}</span>
                 </div>
-                <h2>{selected.name}</h2>
-                {selected.description && <p>{selected.description}</p>}
-                {!!selected.tags?.length && (
-                  <div className="setlists-page__tags">
-                    {selected.tags?.map((value) => (
-                      <span key={value}>{value}</span>
-                    ))}
-                  </div>
-                )}
-                <div className="setlists-page__actions">
-                  {selected.songIds.length > 0 && (
-                    <Link className="setlists-page__perform" to={`/perform/setlist/${selected.id}`}>
-                      Perform setlist ↗
-                    </Link>
-                  )}
-                  {selected.songIds.length > 0 && (
-                    <Link className="setlists-page__print" to={`/print/setlist/${selected.id}`}>
-                      Print
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      setDraft({
-                        id: selected.id,
-                        name: selected.name,
-                        tags: selected.tags?.join(", ") ?? "",
-                        description: selected.description ?? "",
-                        date: selected.date ?? "",
-                      })
-                    }
-                  >
-                    Edit details
-                  </button>
-                  <button type="button" disabled={busy} onClick={duplicate}>
-                    Duplicate
-                  </button>
-                  <button type="button" className="danger" disabled={busy} onClick={remove}>
-                    Delete setlist
-                  </button>
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={busy}
-                    onClick={() => {
-                      setSongSearch("");
-                      setAddingSongs(true);
-                    }}
-                  >
-                    Add songs
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className="setlists-page__btn setlists-page__btn--primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setSongSearch("");
+                    setAddingSongs(true);
+                  }}
+                >
+                  <ActionIcon name="add" />
+                  Add songs
+                </button>
               </div>
+              {selected.description && <p className="setlists-page__description-banner">{selected.description}</p>}
               <ol
                 className="setlists-page__songs"
                 onDragOver={(event) => dragOver(event, selected.songIds.length)}
@@ -554,23 +629,26 @@ export const SetlistsPage = () => {
                           type="button"
                           disabled={busy || index === 0}
                           aria-label={`Move song ${index + 1} up`}
+                          title="Move up"
                           onClick={() => void reorder(index, index - 1)}
                         >
-                          ↑
+                          <ActionIcon name="arrowUp" />
                         </button>
                         <button
                           type="button"
                           disabled={busy || index === selected.songIds.length - 1}
                           aria-label={`Move song ${index + 1} down`}
+                          title="Move down"
                           onClick={() => void reorder(index, index + 1)}
                         >
-                          ↓
+                          <ActionIcon name="arrowDown" />
                         </button>
                         <button
                           type="button"
                           className="danger"
                           disabled={busy}
                           aria-label={`Remove song ${index + 1}`}
+                          title="Remove from setlist"
                           onClick={() =>
                             void mutate(() =>
                               saveSongs(
@@ -581,47 +659,60 @@ export const SetlistsPage = () => {
                             )
                           }
                         >
-                          ×
+                          <ActionIcon name="cancel" />
                         </button>
                       </div>
                     </li>
                   );
                 })}
-                <li className="setlists-page__drop-end" data-active={dropSlot === selected.songIds.length}>
-                  Drop here to append a song
-                </li>
-                <li
-                  className="setlists-page__drop-remove"
-                  onDragOver={(event) => dragOver(event, -1)}
-                  data-active={dropSlot === -1}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setDropSlot(null);
-                    const source = readSongDrag(event);
-                    if (source?.listId !== selected.id || source.index === undefined) return;
-                    const removedIndex = source.index;
-                    void mutate(async () => {
-                      const latest = await getSetlist(selected.id);
-                      if (!latest || latest.songIds[removedIndex] !== source.songId)
-                        throw new Error("Setlist order changed during drag");
-                      await saveSongs(
-                        latest.songIds.filter((_, i) => i !== source.index),
-                        songIndex > removedIndex ? songIndex - 1 : songIndex,
-                        occurrenceSettings(latest).filter((_, i) => i !== source.index),
-                      );
-                    });
-                  }}
-                >
-                  Drop here to remove
+                <li className="setlists-page__drop-zones">
+                  <div className="setlists-page__drop-end" data-active={dropSlot === selected.songIds.length}>
+                    Drop here to move to end
+                  </div>
+                  {/* biome-ignore lint/a11y/noStaticElementInteractions: Remove buttons on each row provide keyboard access. */}
+                  <div
+                    className="setlists-page__drop-remove"
+                    onDragOver={(event) => dragOver(event, -1)}
+                    data-active={dropSlot === -1}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setDropSlot(null);
+                      const source = readSongDrag(event);
+                      if (source?.listId !== selected.id || source.index === undefined) return;
+                      const removedIndex = source.index;
+                      void mutate(async () => {
+                        const latest = await getSetlist(selected.id);
+                        if (!latest || latest.songIds[removedIndex] !== source.songId)
+                          throw new Error("Setlist order changed during drag");
+                        await saveSongs(
+                          latest.songIds.filter((_, i) => i !== source.index),
+                          songIndex > removedIndex ? songIndex - 1 : songIndex,
+                          occurrenceSettings(latest).filter((_, i) => i !== source.index),
+                        );
+                      });
+                    }}
+                  >
+                    Drop here to remove
+                  </div>
                 </li>
               </ol>
             </>
           ) : (
             <div className="setlists-page__empty">
-              {id && !loading
-                ? "This setlist no longer exists. Select another setlist."
-                : "Select a setlist to start planning."}
+              {id && !loading ? (
+                "This setlist no longer exists. Select another setlist."
+              ) : !loading && !setlists.length && !sidebarOpen ? (
+                <>
+                  <h3>No setlists yet</h3>
+                  <p>Create a setlist for your next gig.</p>
+                  <button type="button" className="primary" onClick={() => openNewDraft()}>
+                    Create setlist
+                  </button>
+                </>
+              ) : (
+                "Select a setlist to start planning."
+              )}
             </div>
           )}
         </section>
@@ -629,15 +720,25 @@ export const SetlistsPage = () => {
           {preview ? (
             <>
               <header className="setlists-page__preview-header">
-                <div className="setlists-page__preview-heading">
-                  <div className="setlists-page__eyebrow">SONG PREVIEW</div>
-                  <Link to={`/song/${preview.id}?setlist=${selected?.id}&occurrence=${songIndex}`}>Open song ↗</Link>
+                <div className="setlists-page__preview-title">
+                  <h2>{preview.title}</h2>
+                  {preview.artist && <span className="setlists-page__preview-artist">{preview.artist}</span>}
+                  {previewKey && (
+                    <span className="setlists-page__preview-key" title="Key">
+                      {previewKey}
+                    </span>
+                  )}
                 </div>
-                <h2>{preview.title}</h2>
-                <p>
-                  {preview.artist}
-                  {previewKey ? ` · ${previewKey}` : ""}
-                </p>
+                <div className="setlists-page__preview-actions">
+                  <div className="setlists-page__preview-controls" ref={setPreviewControls} />
+                  <Link
+                    className="setlists-page__btn setlists-page__btn--secondary"
+                    to={`/song/${preview.id}?setlist=${selected?.id}&occurrence=${songIndex}`}
+                  >
+                    <ActionIcon name="open" />
+                    Open song
+                  </Link>
+                </div>
               </header>
               <Suspense fallback={<output className="setlists-page__empty">Loading song…</output>}>
                 <SongView
@@ -647,6 +748,7 @@ export const SetlistsPage = () => {
                   onTransposeChange={(transpose) => void saveTranspose(transpose)}
                   fitToScreen={false}
                   onKeyChange={setPreviewKey}
+                  headerControls={previewControls}
                 />
               </Suspense>
             </>
@@ -713,6 +815,21 @@ export const SetlistsPage = () => {
               />
             </label>
             <div className="setlists-page__modal-actions">
+              {draft.id && (
+                <button
+                  type="button"
+                  className="setlists-page__btn setlists-page__btn--danger setlists-page__modal-delete"
+                  disabled={busy}
+                  onClick={() => {
+                    allowLeave();
+                    setDraft(null);
+                    remove();
+                  }}
+                >
+                  <ActionIcon name="delete" />
+                  Delete setlist
+                </button>
+              )}
               <button type="button" onClick={() => void closeDraft()}>
                 Cancel
               </button>

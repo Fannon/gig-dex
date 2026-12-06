@@ -31,11 +31,12 @@ for (const viewport of [
     await expect(panel).toBeHidden();
     await expect(page.locator(".song-page__header").getByRole("group", { name: "Transpose" })).toBeVisible();
     await expect(page.locator(".song-page__key")).toHaveText("G");
-    const tempo = page.locator(".tempo-indicator--badge");
+    const tempo = page.locator(".song-page__actions .tempo-indicator--badge");
     await expect(tempo).toHaveAccessibleName("Start visual tempo at 73 BPM");
-    await expect(tempo).toHaveText("73bpm");
+    await expect(tempo).toHaveText("73 BPM | 6/8");
     await expect(tempo).toHaveAttribute("title", /6\/8: 6 beats/);
     await expect(tempo.locator("[data-beat]")).toHaveCount(6);
+    await expect(tempo.locator("[data-beat]").first()).toHaveCSS("height", "20px");
     await expect(page.locator(".song-page__title-row")).not.toContainText("6/8");
     const badgeColors = await page
       .locator(".song-page__key, .tempo-indicator--badge")
@@ -89,7 +90,7 @@ test("metadata badges follow notation changes and retain a meter when no beat in
   });
   await page.goto(`./song/${withTempo}`);
   await expect(page.locator(".song-page__key")).toHaveText("B");
-  await expect(page.locator(".tempo-indicator__label")).toHaveText("73bpm");
+  await expect(page.locator(".tempo-indicator__label")).toHaveText("73 BPM | 6/8");
   const settings = await page.context().newPage();
   await settings.goto("./settings?section=appearance");
   await settings.getByLabel("Notation", { exact: true }).selectOption("german");
@@ -100,6 +101,6 @@ test("metadata badges follow notation changes and retain a meter when no beat in
   await page.locator("#sidebar-songs").getByRole("link", { name: "Without tempo", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/song/${withoutTempo}$`));
   await expect(page.getByRole("region", { name: "Song display options" })).toBeHidden();
-  await expect(page.locator(".song-page__title-row")).toContainText("3/4");
+  await expect(page.locator(".song-page__actions")).toContainText("3/4");
   await expect(page.locator(".tempo-indicator")).toHaveCount(0);
 });

@@ -33,13 +33,16 @@ async function seed(page: Page) {
   }, new URL(page.url()).pathname);
 }
 
-test("Sets supports sidebar song drops, occurrence reordering, end drops and safe removal", async ({ page }) => {
+test("Sets supports adding songs, occurrence reordering, end drops and removal", async ({ page }) => {
   const { first, list } = await seed(page);
   await page.goto(`./setlist/${list}`);
   const rows = page.locator(".setlists-page__song");
   const end = page.locator(".setlists-page__drop-end");
   await expect(rows).toHaveCount(2);
-  await page.locator("#sidebar-songs").getByRole("link", { name: "Second fixture Test" }).dragTo(end);
+  await page.getByRole("button", { name: "Add songs", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Add songs", exact: true });
+  await picker.getByRole("button", { name: "Add Second fixture", exact: true }).click();
+  await picker.getByRole("button", { name: "Done", exact: true }).click();
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(2)).toContainText("Second fixture");
   await expect(rows.nth(2)).toContainText("T-4");
@@ -51,30 +54,22 @@ test("Sets supports sidebar song drops, occurrence reordering, end drops and saf
   await expect(rows.nth(2)).toContainText("T+1");
   await expect(rows.nth(0)).toContainText("T-2");
   await expect(
-    page.getByRole("region", { name: "Song preview" }).getByRole("link", { name: "Open song ↗" }),
+    page.getByRole("region", { name: "Song preview" }).getByRole("link", { name: "Open song", exact: true }),
   ).toHaveAttribute("href", new RegExp(`/song/${first}\\?setlist=${list}&occurrence=2$`));
-  const heading = page.locator(".setlists-page__preview-heading");
-  const open = await heading.getByRole("link").boundingBox();
-  const eyebrow = await heading.locator(".setlists-page__eyebrow").boundingBox();
-  expect(Math.abs((open?.y ?? 0) - (eyebrow?.y ?? 0))).toBeLessThan(8);
+  const previewHeader = page.locator(".setlists-page__preview-header");
+  const open = await previewHeader.getByRole("link", { name: "Open song", exact: true }).boundingBox();
+  const title = await previewHeader.locator("h2").boundingBox();
+  expect(
+    Math.abs((open?.y ?? 0) + (open?.height ?? 0) / 2 - ((title?.y ?? 0) + (title?.height ?? 0) / 2)),
+  ).toBeLessThan(8);
   await rows.nth(2).locator(".setlists-page__song-select").dragTo(page.locator(".setlists-page__drop-remove"));
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("T-2");
-  await page
-    .locator("#sidebar-songs")
-    .getByRole("link", { name: "Second fixture Test" })
-    .dragTo(page.locator(".setlists-page__drop-remove"));
-  await expect(rows).toHaveCount(2);
-  await page
-    .locator("#sidebar-setlist .library-sidebar__song-row")
-    .first()
-    .getByRole("link")
-    .dragTo(page.locator(".library-sidebar__drop-remove"));
+  await rows.first().locator(".setlists-page__song-select").dragTo(page.locator(".setlists-page__drop-remove"));
   await expect(rows).toHaveCount(1);
   await expect(
     page.getByRole("region", { name: "Song preview" }).getByRole("heading", { name: "Second fixture" }),
   ).toBeVisible();
-  await expect(page.locator("#sidebar-songs .library-sidebar__links a")).toHaveCount(2);
   await mkdir("reports/sets", { recursive: true });
   await page.screenshot({ path: "reports/sets/drag-desktop.png" });
   await page.reload();
@@ -121,21 +116,27 @@ test("song and Sets headers share compact sizing and the Sets preview remains us
   const setHeight = await page.locator(".setlists-page__header").evaluate((el) => el.getBoundingClientRect().height);
   expect(setHeight).toBe(songHeight);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Toggle sidebar" }).click();
+  const sidebarToggle = page.getByRole("button", { name: "Toggle sidebar", exact: true });
+  await expect(sidebarToggle).toBeVisible();
+  if ((await sidebarToggle.getAttribute("aria-expanded")) === "true") await sidebarToggle.click();
   await page
     .getByRole("navigation", { name: "Setlist panels" })
     .getByRole("button", { name: "Songs", exact: true })
     .click();
   await expect(page.locator(".setlists-page__drop-end")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Perform", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.screenshot({ path: "reports/sets/content-phone.png" });
   await page
     .getByRole("navigation", { name: "Setlist panels" })
     .getByRole("button", { name: "Preview", exact: true })
     .click();
-  await expect(page.getByRole("link", { name: "Open song ↗" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open song", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.screenshot({ path: "reports/sets/preview-phone.png" });
+  await page.getByRole("link", { name: "Open song", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/song/${first}\\?setlist=${list}&occurrence=0$`));
+  await expect(page.getByRole("button", { name: "Toggle sidebar" })).toBeVisible();
 });
 
 test("new sets prefill today's date and drag indicators remain straight", async ({ page }) => {
@@ -143,16 +144,13 @@ test("new sets prefill today's date and drag indicators remain straight", async 
   await page.goto(`./setlist/${list}`);
   const rows = page.locator(".setlists-page__song");
   await expect(rows).toHaveCount(2);
-  await expect(page.locator(".setlists-page__detail-header .setlists-page__eyebrow")).toContainText(
-    "SETLIST · 2 SONGS · 2026-09-27",
-  );
-  await expect(
-    page.locator(".setlists-page__actions").getByRole("button", { name: "Add songs", exact: true }),
-  ).toBeVisible();
+  await expect(page.locator(".setlists-page__header")).toContainText("2 songs");
+  await expect(page.locator(".setlists-page__header time")).toHaveAttribute("datetime", "2026-09-27");
+  await expect(page.getByRole("button", { name: "Add songs", exact: true })).toBeVisible();
   const heights = await page
     .locator(".setlists-page__actions > *")
     .evaluateAll((elements) => elements.map((el) => el.getBoundingClientRect().height));
-  expect(heights).toEqual([38, 38, 38, 38, 38, 38]);
+  expect(heights).toEqual([38, 38, 38, 38]);
   const source = await rows.first().locator(".setlists-page__song-select").boundingBox();
   const target = await rows.nth(1).boundingBox();
   if (!source || !target) throw new Error("Missing drag rows");
@@ -168,7 +166,6 @@ test("new sets prefill today's date and drag indicators remain straight", async 
   expect(indicator).toEqual({ height: "2px", radius: "0px", shadow: "none" });
   await page.screenshot({ path: "reports/sets/straight-drop-indicator.png" });
   await page.mouse.up();
-  await expect(page.locator("#sidebar-setlist .library-sidebar__song-row button")).toHaveCount(0);
   await page.getByRole("button", { name: "New setlist", exact: true }).click();
   const today = await page.evaluate(() => {
     const date = new Date();
@@ -181,5 +178,5 @@ test("new sets prefill today's date and drag indicators remain straight", async 
   await page.getByRole("button", { name: "New setlist", exact: true }).click();
   await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Dated fixture");
   await page.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(page.locator(".setlists-page__detail-header time")).toHaveAttribute("datetime", today);
+  await expect(page.locator(".setlists-page__header time")).toHaveAttribute("datetime", today);
 });

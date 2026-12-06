@@ -29,18 +29,31 @@ test("shared header, collapsible sidebar and global keyboard search", async ({ p
   const sidebar = page.getByRole("complementary", { name: "Library sidebar" });
   await expect(sidebar).toBeVisible();
   const height = await page.locator(".workspace-topbar").evaluate((el) => el.getBoundingClientRect().height);
+  const songSidebarWidth = await sidebar.evaluate((el) => el.getBoundingClientRect().width);
+  const mainNavigation = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(mainNavigation.getByRole("link", { name: "Settings", exact: true })).toHaveText("Settings");
   await sidebar.getByRole("button", { name: /^Songs/ }).click();
   await expect(sidebar.getByLabel("Search sidebar songs")).not.toBeVisible();
   await sidebar.getByRole("button", { name: /^Songs/ }).click();
   await sidebar.getByRole("link", { name: "Select a setlist" }).click();
+  await expect(sidebar).toBeVisible();
+  await expect(sidebar.getByRole("region", { name: "Setlist library" })).toBeVisible();
+  expect(await sidebar.evaluate((el) => el.getBoundingClientRect().width)).toBe(songSidebarWidth);
+  const sidebarToggle = page.getByRole("button", { name: "Toggle sidebar" });
+  await expect(sidebarToggle).toBeVisible();
   await page.goto(`./setlist/${list}`);
+  await expect(page.getByRole("link", { name: "Perform", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Perform", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Lantern", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "← Exit" }).click();
+  await page.reload();
+  await expect(sidebarToggle).toBeVisible();
+  await expect(sidebar.getByRole("region", { name: "Setlist library" })).toBeVisible();
+  await mainNavigation.getByRole("link", { name: "Songs", exact: true }).click();
   await expect(sidebar.getByRole("button", { name: /^Setlist: Lantern Gig/ })).toBeVisible();
   await expect(sidebar.locator("#sidebar-setlist .library-sidebar__links a")).toHaveCount(2);
-  await page.getByRole("button", { name: "Toggle sidebar" }).click();
-  await expect(sidebar).not.toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Toggle sidebar" })).toBeVisible();
-  await expect(sidebar).not.toBeVisible();
+  await sidebarToggle.click();
+  await expect(sidebar).toHaveCount(0);
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Search library" });
   await expect(dialog.getByLabel("Search songs and setlists")).toBeFocused();
@@ -51,12 +64,23 @@ test("shared header, collapsible sidebar and global keyboard search", async ({ p
   await expect(dialog.locator('[data-type="Setlist"]')).toHaveText("Setlist");
   await dialog.getByRole("link", { name: /Setlist Lantern Gig/ }).click();
   await expect(page).toHaveURL(new RegExp(`/setlist/${list}`));
-  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Settings" }).click();
+  await sidebarToggle.click();
+  await expect(sidebar.getByRole("region", { name: "Setlist library" })).toBeVisible();
+  await mainNavigation.getByRole("link", { name: "Settings", exact: true }).click();
   expect(await page.locator(".workspace-topbar").evaluate((el) => el.getBoundingClientRect().height)).toBe(height);
-  await page.getByRole("button", { name: "Toggle sidebar" }).click();
+  await expect(sidebarToggle).toBeVisible();
+  await expect(sidebar).toBeVisible();
+  expect(await sidebar.evaluate((el) => el.getBoundingClientRect().width)).toBe(songSidebarWidth);
+  await expect(sidebar.getByRole("button", { name: /^Setlist: Lantern Gig/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await screenshots();
   await page.screenshot({ path: "reports/workspace/desktop-settings.png" });
+  // Clicking a song or setlist occurrence from Settings navigates back to Song mode with it selected.
+  await sidebar.locator("#sidebar-setlist .library-sidebar__links a").nth(1).click();
+  await expect(page).toHaveURL(new RegExp(`/song/${song}\\?setlist=${list}&occurrence=1$`));
+  await mainNavigation.getByRole("link", { name: "Settings", exact: true }).click();
+  await sidebar.locator("#sidebar-songs .library-sidebar__links a").first().click();
+  await expect(page).toHaveURL(new RegExp(`/song/${song}$`));
 });
 
 test("transpose persists per repeated occurrence, follows reorder and performance", async ({ page }) => {
@@ -70,38 +94,46 @@ test("transpose persists per repeated occurrence, follows reorder and performanc
   await page.reload();
   await expect(page.locator(".setlists-page__song").nth(1)).toContainText("A#m | T+1");
   await page.goto(`./perform/setlist/${list}`);
-  await expect(page.locator(".performance-page__caption")).toContainText("1/2");
+  await expect(page.locator(".performance-page__position")).toHaveText("1/2");
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".performance-page__bar")).toContainText("A#m | T+1");
+  await expect(page.locator(".performance-page__key")).toHaveText("Key A#m");
+  await expect(page.locator(".performance-page__transpose")).toHaveText("T+1");
+  const titleSize = await page.locator(".performance-page__bar h1").evaluate((el) => getComputedStyle(el).fontSize);
+  await expect(page.locator(".performance-page__key")).toHaveCSS("font-size", titleSize);
+  await expect(page.locator(".performance-page__transpose")).toHaveCSS("font-size", titleSize);
   await page.getByRole("button", { name: "Performance options", exact: true }).click();
   await page.getByRole("button", { name: "Song controls" }).click();
   await page.getByRole("button", { name: "+1", exact: true }).click();
-  await expect(page.locator(".performance-page__bar")).toContainText("Bm | T+2");
+  await expect(page.locator(".performance-page__key")).toHaveText("Key Bm");
+  await expect(page.locator(".performance-page__transpose")).toHaveText("T+2");
   await page.reload();
-  await expect(page.locator(".performance-page__bar")).toContainText("Bm | T+2");
+  await expect(page.locator(".performance-page__key")).toHaveText("Key Bm");
+  await expect(page.locator(".performance-page__transpose")).toHaveText("T+2");
   await page.goto(`./setlist/${list}`);
   await expect(page.locator(".setlists-page__song")).toHaveCount(2);
   await expect(page.locator(".song-view")).toHaveAttribute("data-layout", /fit|scroll/);
   await screenshots();
   await page.screenshot({ path: "reports/workspace/desktop-setlist.png" });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: "Toggle sidebar" }).click();
-  await page.getByRole("button", { name: "Toggle sidebar" }).click();
-  await page.screenshot({ path: "reports/workspace/phone-sidebar.png" });
+  const phoneSidebarToggle = page.getByRole("button", { name: "Toggle sidebar" });
+  await expect(phoneSidebarToggle).toBeVisible();
+  await phoneSidebarToggle.click();
+  await expect(page.getByRole("complementary", { name: "Library sidebar" })).toHaveCount(0);
+  await page.screenshot({ path: "reports/workspace/phone-setlist.png" });
 });
 
 test("sidebar adds and reorders songs, and opens occurrence settings in Songs mode", async ({ page }) => {
   const { song, list } = await seed(page);
-  await page.goto(`./setlist/${list}`);
+  await page.goto(`./song/${song}?setlist=${list}&occurrence=0`);
   const sidebar = page.getByRole("complementary", { name: "Library sidebar" });
   await sidebar
     .locator("#sidebar-songs .library-sidebar__links a")
     .first()
     .dragTo(sidebar.locator(".library-sidebar__drop-end"));
   await expect(sidebar.locator("#sidebar-setlist .library-sidebar__links a")).toHaveCount(3);
-  await expect(page.locator(".setlists-page__song")).toHaveCount(3);
   await sidebar.locator("#sidebar-setlist .library-sidebar__links a").nth(0).click();
   await expect(page).toHaveURL(new RegExp(`/song/${song}\\?setlist=${list}&occurrence=0`));
+  await expect(page.locator(".song-page__title-row")).not.toContainText("Lantern Gig");
   await page.getByRole("button", { name: "+1", exact: true }).click();
   await expect(sidebar.locator("#sidebar-setlist .library-sidebar__links a").nth(0)).toContainText("T+1");
   await sidebar.locator("#sidebar-setlist .library-sidebar__links a").nth(0).focus();
@@ -120,14 +152,14 @@ test("sidebar adds and reorders songs, and opens occurrence settings in Songs mo
   await page.screenshot({ path: "reports/workspace/global-search.png" });
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Perform", exact: true }).click();
-  await expect(page.locator(".performance-page__bar")).toContainText("2/3");
+  await expect(page.locator(".performance-page__position")).toHaveText("2/3");
   await expect(page.locator(".performance-page__bar")).toContainText("T+1");
 });
 
 test("setlist date persists, is searchable and survives duplication", async ({ page }) => {
   const { list } = await seed(page);
   await page.goto(`./setlist/${list}`);
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const date = page.getByRole("dialog").getByLabel("Date", { exact: true });
   await expect(date).toHaveAttribute("placeholder", "YYYY-MM-DD");
   await date.fill("2026-02-31");
@@ -136,20 +168,11 @@ test("setlist date persists, is searchable and survives duplication", async ({ p
   expect(await date.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(false);
   await date.fill("2026-12-24");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("region", { name: "Setlist content" }).locator("time")).toHaveAttribute(
-    "datetime",
-    "2026-12-24",
-  );
+  await expect(page.locator(".setlists-page__header time")).toHaveAttribute("datetime", "2026-12-24");
   await page.reload();
-  await expect(page.getByRole("region", { name: "Setlist content" }).locator("time")).toHaveAttribute(
-    "datetime",
-    "2026-12-24",
-  );
+  await expect(page.locator(".setlists-page__header time")).toHaveAttribute("datetime", "2026-12-24");
   await page.getByRole("button", { name: "Duplicate", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Setlist content" }).locator("time")).toHaveAttribute(
-    "datetime",
-    "2026-12-24",
-  );
+  await expect(page.locator(".setlists-page__header time")).toHaveAttribute("datetime", "2026-12-24");
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Search library" });
   await dialog.getByLabel("Search songs and setlists").fill("2026-12-24");
@@ -157,10 +180,10 @@ test("setlist date persists, is searchable and survives duplication", async ({ p
   await screenshots();
   await page.screenshot({ path: "reports/workspace/compact-search.png" });
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("dialog").getByLabel("Date", { exact: true }).fill("");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("region", { name: "Setlist content" }).locator("time")).toHaveCount(0);
+  await expect(page.locator(".setlists-page__header time")).toHaveCount(0);
 });
 
 test("sidebar New song clears previous content and dirty navigation remains guarded", async ({ page }) => {
@@ -253,7 +276,7 @@ test("light theme uses a soft background and readable section accents", async ({
 
 test("sidebar drag adds, reorders repeated occurrences and removes only the chosen entry", async ({ page }) => {
   const { song, list } = await seed(page);
-  await page.goto(`./setlist/${list}`);
+  await page.goto(`./song/${song}?setlist=${list}&occurrence=0`);
   const rows = page.locator("#sidebar-setlist .library-sidebar__song-row");
   await page
     .locator("#sidebar-songs .library-sidebar__links a")
@@ -340,7 +363,7 @@ test("sidebar width follows pointer and keyboard resizing, persists, and keeps c
   page,
 }) => {
   const { song, list } = await seed(page);
-  await page.goto(`./setlist/${list}`);
+  await page.goto(`./song/${song}?setlist=${list}&occurrence=0`);
   const sidebar = page.getByRole("complementary", { name: "Library sidebar" });
   const separator = page.getByRole("separator", { name: "Resize sidebar" });
   await expect(separator).toHaveAttribute("aria-valuenow", "240");
@@ -398,8 +421,9 @@ test("Add to setlist creates one dated setlist when none is selected and then ap
   await page.reload();
   await expect(rows).toHaveCount(2);
   await page.goto(`./setlist/${list}`);
-  await expect(page.getByRole("button", { name: /^Setlist: Lantern Gig/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Lantern Gig", exact: true })).toBeVisible();
   await page.goto(`./song/${song}`);
+  await expect(page.getByRole("button", { name: /^Setlist: Lantern Gig/ })).toBeVisible();
   await action.click();
   await expect(rows).toHaveCount(3);
   await expect(page.locator(".song-page__set-message")).toHaveText("Added to Lantern Gig");

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ActionIcon } from "../components/ActionIcon";
 import type { LibraryWorkspaceContext } from "../components/LibraryWorkspace";
 import { SongView } from "../components/SongView";
@@ -62,6 +62,7 @@ const listPhrase = (items: string[]) =>
 export const SongPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { state: navigationState } = useLocation();
   const { currentSetlistId, currentSetlist, songSetCounts, selectCurrentSetlist } =
     useOutletContext<LibraryWorkspaceContext>();
   const [addingToSet, setAddingToSet] = useState(false);
@@ -406,7 +407,7 @@ export const SongPage = () => {
       setReadingTranspose(song.defaultTranspose ?? 0);
       if (performanceReturn) {
         allowLeave();
-        navigate(performanceReturn);
+        navigate(performanceReturn, { state: navigationState });
       }
     } catch (error) {
       console.error("Failed to save song:", error);
@@ -537,8 +538,7 @@ export const SongPage = () => {
       <header className="song-page__header">
         {!isEditing && (
           <div className="song-page__title-row">
-            <h1 className="song-page__title">{song.title || "Untitled"}</h1>
-            {occurrence.list && <span className="song-page__meta-tag">{occurrence.list.name}</span>}
+            <h1 className="song-page__title song-page__title--reading">{song.title || "Untitled"}</h1>
             {song.artist && <span className="song-page__artist">by {song.artist}</span>}
             <Link className="song-page__set-count" to={`/setlists?q=${encodeURIComponent(id ?? "")}`}>
               In {setCount} {setCount === 1 ? "setlist" : "setlists"}
@@ -546,12 +546,6 @@ export const SongPage = () => {
             <span className="song-page__meta-tag song-page__key" title="Key">
               {readingDetails.key}
             </span>
-            <TempoIndicator bpm={readingDetails.bpm} time={readingDetails.time} badge />
-            {!hasTempo && readingDetails.time && (
-              <span className="song-page__meta-tag" title="Time signature">
-                {readingDetails.time}
-              </span>
-            )}
             {song.tags && song.tags.length > 0 && (
               <div className="song-page__tags-inline">
                 {song.tags.map((tag) => (
@@ -581,49 +575,45 @@ export const SongPage = () => {
         <div className="song-page__actions">
           {!isEditing && (
             <>
+              {hasTempo ? (
+                <TempoIndicator bpm={readingDetails.bpm} time={readingDetails.time} badge />
+              ) : (
+                readingDetails.time && (
+                  <span className="song-page__meta-tag" title="Time signature">
+                    {readingDetails.time}
+                  </span>
+                )
+              )}
               <div className="song-page__reading-actions" ref={setHeaderControls} />
               <button
                 type="button"
-                className="song-page__btn song-page__btn--secondary"
+                className="song-page__btn song-page__btn--secondary song-page__btn--icon"
                 disabled={addingToSet}
                 onClick={() => void addToSet()}
                 aria-label="Add to setlist"
                 title="Add this song to the current setlist, or create one dated today"
               >
-                <ActionIcon name="add" />
-                Setlist
+                <ActionIcon name="setlistAdd" />
               </button>
               {currentSetlist?.songIds.includes(id ?? "") && (
                 <button
                   type="button"
-                  className="song-page__btn song-page__btn--secondary"
+                  className="song-page__btn song-page__btn--secondary song-page__btn--icon"
                   disabled={addingToSet}
                   onClick={() => void removeFromSet()}
                   aria-label="Remove from setlist"
                   title="Remove one occurrence from the current setlist"
                 >
-                  <ActionIcon name="remove" />
-                  Setlist
+                  <ActionIcon name="setlistRemove" />
                 </button>
               )}
               <Link
-                to={
-                  occurrence.list
-                    ? `/perform/setlist/${occurrence.list.id}?occurrence=${occurrenceIndex}`
-                    : `/perform/song/${id}`
-                }
-                className="song-page__btn song-page__btn--secondary"
-              >
-                <ActionIcon name="perform" />
-                Perform
-              </Link>
-              <Link
                 to={`/print/song/${id}?transpose=${readingDetails.transpose}${occurrence.list ? `&setlist=${occurrence.list.id}&occurrence=${occurrenceIndex}` : ""}`}
-                className="song-page__btn song-page__btn--secondary"
+                className="song-page__btn song-page__btn--secondary song-page__btn--icon"
+                aria-label="Print"
                 title="Print this song or save it as PDF, in the key shown"
               >
                 <ActionIcon name="print" />
-                Print
               </Link>
             </>
           )}
@@ -647,7 +637,7 @@ export const SongPage = () => {
                   if (dirty && !(await confirmAction(discardChangesRequest))) return;
                   allowLeave();
                   setDirty(false);
-                  if (performanceReturn) navigate(performanceReturn);
+                  if (performanceReturn) navigate(performanceReturn, { state: navigationState });
                   else if (isNew) navigate("/");
                   else if (id) {
                     await loadSong(id);
@@ -678,6 +668,20 @@ export const SongPage = () => {
               <ActionIcon name="edit" />
               Edit
             </button>
+          )}
+          {!isEditing && (
+            <Link
+              to={
+                occurrence.list
+                  ? `/perform/setlist/${occurrence.list.id}?occurrence=${occurrenceIndex}`
+                  : `/perform/song/${id}`
+              }
+              className="song-page__btn song-page__btn--secondary"
+              state={{ exitToSong: true }}
+            >
+              <ActionIcon name="perform" />
+              Perform
+            </Link>
           )}
         </div>
       </header>

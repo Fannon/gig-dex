@@ -10,7 +10,7 @@ test.describe("Song Page", () => {
     await expect(page.locator(".song-page__title")).toContainText("Harbor Lights");
     await expect(page.locator(".song-page__artist")).toContainText("by Fixture Band");
     await expect(page.locator(".song-page__key")).toHaveText("G");
-    await expect(page.locator(".tempo-indicator__label")).toHaveText("72bpm");
+    await expect(page.locator(".tempo-indicator__label")).toHaveText("72 BPM | 4/4");
     await expect(page.locator(".song-page__title-row")).not.toContainText("4/4");
   });
 
@@ -19,7 +19,7 @@ test.describe("Song Page", () => {
 
     // Get initial key display
     await expect(page.locator(".song-page__key")).toHaveText("G");
-    await expect(page.locator(".tempo-indicator__label")).toHaveText("72bpm");
+    await expect(page.locator(".tempo-indicator__label")).toHaveText("72 BPM | 4/4");
     await expect(page.locator(".song-page__title-row")).not.toContainText("4/4");
 
     // Get transpose value

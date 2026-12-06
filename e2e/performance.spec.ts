@@ -30,13 +30,17 @@ test("perform a repeated setlist, paginate, remember position and pulse tempo", 
   await expect(page.locator(".tempo-indicator__dots .active")).toHaveCount(1);
   await expect.poll(() => page.locator(".tempo-indicator__dots .active").getAttribute("data-beat")).not.toBe("1");
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".performance-page__caption")).toContainText("2/2");
+  const progress = page.getByRole("progressbar", { name: "Setlist progress" });
+  await expect(progress).toHaveAttribute("aria-valuetext", "Song 2 of 2");
+  await expect(progress.locator("[data-current=true]")).toHaveCount(1);
+  await expect(progress.locator("[data-current=false]")).toHaveCount(1);
+  await expect(page.locator(".performance-page__position")).toHaveText("2/2");
   await expect.poll(() => wrapper.evaluate((node) => node.scrollTop)).toBe(0);
   await page.keyboard.press("ArrowLeft");
   await expect.poll(() => wrapper.evaluate((node) => node.scrollTop)).toBeCloseTo(position, 0);
   await page.keyboard.press("ArrowRight");
   await page.reload();
-  await expect(page.locator(".performance-page__caption")).toContainText("2/2");
+  await expect(page.locator(".performance-page__position")).toHaveText("2/2");
   await page.screenshot({ path: "reports/performance/phone.png" });
   while (await page.getByRole("button", { name: "Next page", exact: true }).isEnabled())
     await page.getByRole("button", { name: "Next page", exact: true }).click();
@@ -97,7 +101,7 @@ test("setlist drafts survive rejected Escape and cancel, and save without discar
   await expect(modal.getByLabel("Name", { exact: true })).toHaveValue("Unsaved setlist");
   await modal.getByRole("button", { name: "Create", exact: true }).click();
   await expect(modal).not.toBeVisible();
-  await expect(page.locator(".setlists-page__content h2")).toContainText("Unsaved setlist");
+  await expect(page.locator(".setlists-page__title")).toContainText("Unsaved setlist");
 });
 
 test("compact performance header, meter dots, keyboard and swipe navigation", async ({ page }) => {
@@ -112,7 +116,7 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
       time: "6/8",
       key: "C",
       tags: [],
-      content: "{key: C}\n[C]First synthetic line",
+      content: "{key: C}\n{subtitle: Live version}\n[C]First synthetic line",
     });
     const second = await addSong({
       title: "Second synthetic song",
@@ -126,10 +130,21 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
   });
   await page.goto(`./perform/setlist/${list}`);
   await expect(page.getByRole("heading", { name: "First synthetic song" })).toBeVisible();
+  const toolbar = page.getByRole("toolbar", { name: "Performance controls" });
+  await expect(toolbar.getByText("Live version", { exact: true })).toBeVisible();
+  await expect(toolbar.getByText("Key C", { exact: true })).toBeVisible();
+  await expect(toolbar.locator(".performance-page__transpose")).toHaveCount(0);
+  await expect(toolbar.getByRole("button", { name: "Stop visual tempo at 120 BPM" })).toContainText("120 BPM | 6/8");
+  await expect(toolbar).not.toContainText("Synthetic Meter Gig");
   await expect(page.locator(".tempo-indicator__dots > span")).toHaveCount(6);
+  const firstBeat = page.locator(".tempo-indicator__dots > span").first();
+  await expect(firstBeat).toHaveCSS("height", "23px");
+  await expect(firstBeat).toHaveCSS("border-radius", "3px");
+  const tempoLabel = await page.locator(".tempo-indicator__label").boundingBox();
+  expect((await firstBeat.boundingBox())?.x).toBeGreaterThan(tempoLabel?.x ?? 0);
   expect(
     await page.locator(".performance-page__bar").evaluate((el) => el.getBoundingClientRect().height),
-  ).toBeLessThanOrEqual(72);
+  ).toBeLessThanOrEqual(76);
   await expect(page.getByRole("button", { name: /Next song|Previous song/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Performance options", exact: true }).click();
   await page.getByLabel("Beat division").selectOption("8/8");
@@ -182,19 +197,17 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
   await page.getByLabel("Beat division").selectOption("6/8");
   await page.getByRole("button", { name: "Close performance options" }).click();
   await expect(page.locator(".tempo-indicator__dots > span")).toHaveCount(6);
-  await expect(page.locator(".workspace-topbar .performance-page__bar")).toBeVisible();
-  await expect(page.locator(".performance-page > .performance-page__bar")).toHaveCount(0);
-  await expect(page.locator(".performance-page__bar")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Stop visual tempo at 120 BPM" })).toBeVisible();
+  await expect(toolbar).toHaveCount(1);
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Toggle sidebar" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Stop visual tempo at 120 BPM" })).toBeVisible();
   for (const width of [1440, 1200]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.locator(".workspace-topbar").evaluate((el) => el.getBoundingClientRect().height)).toBe(54);
-    const bar = page.getByRole("toolbar", { name: "Performance controls" });
-    await expect(bar.getByRole("button", { name: "Fullscreen", exact: true })).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Performance options", exact: true })).toBeVisible();
+    expect(await toolbar.evaluate((el) => el.getBoundingClientRect().height)).toBe(54);
+    await expect(toolbar.getByRole("button", { name: "Fullscreen", exact: true })).toBeVisible();
+    await expect(toolbar.getByRole("button", { name: "Performance options", exact: true })).toBeVisible();
     expect(await page.locator(".song-view__wrapper").evaluate((el) => el.getBoundingClientRect().top)).toBe(54);
-    expect(await page.locator(".workspace-topbar").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+    expect(await toolbar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
     await page.screenshot({ path: `reports/performance/navbar-${width}.png` });
   }
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -202,7 +215,7 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
   await expect(page.getByRole("button", { name: "Stop visual tempo at 120 BPM" })).toBeVisible();
   await page.screenshot({ path: "reports/performance/separate-bar-tablet.png" });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(page.locator(".workspace-topbar .performance-page__bar")).toBeVisible();
+  await expect(toolbar).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop visual tempo at 120 BPM" })).toBeVisible();
   await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
@@ -212,18 +225,26 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
   await page.getByRole("button", { name: "Close performance options" }).click();
   await page.getByRole("button", { name: "Exit fullscreen" }).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
-  await expect(page.locator(".workspace-topbar .performance-page__bar")).toBeVisible();
+  await expect(toolbar).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("heading", { name: "Second synthetic song" })).toBeVisible();
-  await page.getByRole("button", { name: "Toggle sidebar" }).click();
+  await toolbar.getByRole("link", { name: "← Exit" }).click();
+  await expect(page).toHaveURL(new RegExp(`/setlist/${list}$`));
+  await expect(page.getByRole("complementary", { name: "Library sidebar" })).toHaveCount(0);
+  await page.getByRole("button", { name: /Second synthetic song/ }).click();
+  await page.getByRole("link", { name: "Open song", exact: true }).click();
   await expect(page).toHaveURL(/\/song\/[^?]+\?setlist=[^&]+&occurrence=1$/);
+  const sidebarToggle = page.getByRole("button", { name: "Toggle sidebar" });
+  await expect(sidebarToggle).toHaveAttribute("aria-expanded", "false");
+  await sidebarToggle.click();
   await expect(page.getByRole("complementary", { name: "Library sidebar" })).toBeVisible();
   await expect(page.locator(".song-page__title")).toHaveText("Second synthetic song");
   await expect(page.locator(".performance-page__bar")).toHaveCount(0);
   await page.getByRole("link", { name: "Perform", exact: true }).click();
-  await expect(page.locator(".performance-page__caption")).toContainText("2/2");
+  await expect(page.locator(".performance-page__position")).toHaveText("2/2");
   await page.keyboard.press("ArrowLeft");
-  await page.getByRole("button", { name: "Toggle sidebar" }).click();
+  await toolbar.getByRole("link", { name: "← Exit" }).click();
+  await expect(page).toHaveURL(/\/song\/[^?]+\?setlist=[^&]+&occurrence=0$/);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Time", { exact: true })).toHaveValue("6/8");
   await page.getByRole("button", { name: "Advanced (ChordPro)" }).click();

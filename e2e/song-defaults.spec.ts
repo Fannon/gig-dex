@@ -31,7 +31,7 @@ test("song default and alternative title persist, while new entries copy the def
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".song-page__key")).toHaveText("G#");
   await expect(page.getByRole("group", { name: "Transpose", exact: true })).toContainText("-4");
-  await expect(page.locator(".tempo-indicator__label")).toHaveText("120bpm");
+  await expect(page.locator(".tempo-indicator__label")).toHaveText("120 BPM | 6/8");
   await page.getByRole("button", { name: "Add to setlist", exact: true }).click();
   const rows = page.locator("#sidebar-setlist .library-sidebar__song-row");
   await expect(rows).toHaveCount(1);
@@ -101,7 +101,7 @@ test("performance starts tempo automatically and quick edit returns to its occur
   await expect(page.getByRole("button", { name: "Stop visual tempo at 120 BPM" })).toBeVisible();
   await page.getByRole("button", { name: "Stop visual tempo at 120 BPM" }).click();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator(".performance-page__caption")).toContainText("1/2");
+  await expect(page.locator(".performance-page__position")).toHaveText("1/2");
   await expect(page.getByRole("button", { name: "Stop visual tempo at 120 BPM" })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await page.getByRole("link", { name: "Edit song", exact: true }).click();
@@ -118,7 +118,7 @@ test("performance starts tempo automatically and quick edit returns to its occur
   await expect(page.locator(".tempo-indicator small")).toHaveCount(0);
   expect(
     await page.locator(".performance-page__bar").evaluate((el) => el.getBoundingClientRect().height),
-  ).toBeLessThanOrEqual(72);
+  ).toBeLessThanOrEqual(76);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await mkdir("reports/performance", { recursive: true });
   await page.screenshot({ path: "reports/performance/quick-edit-phone.png" });

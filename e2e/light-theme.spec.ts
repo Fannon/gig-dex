@@ -41,11 +41,11 @@ test("themes are offered darkest first and the light theme keeps text readable",
   await page.goto(`./setlist/${setlistId}`);
   await expect(page.locator(".setlists-page__preview .song-view__content .chord").first()).toBeVisible();
   await readable([
-    ".setlists-page__eyebrow",
+    ".setlists-page__meta",
     ".setlists-page__song-number",
     ".setlists-page__song-select small",
     ".setlists-page__perform",
-    ".setlists-page__preview-header p",
+    ".setlists-page__preview-artist",
   ]);
   await page.screenshot({ path: "reports/theme/light-setlists.png" });
 });

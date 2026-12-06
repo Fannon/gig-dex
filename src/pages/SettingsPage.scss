@@ -2,20 +2,20 @@
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  --bg-primary: #17161b;
-  --bg-secondary: #201f26;
-  --bg-elevated: #2a2832;
-  --text-primary: #d8d6df;
-  --text-secondary: #aaa6b5;
-  --text-muted: #a49eaf;
-  --border-color: #3b3744;
-  --color-accent: #b8a8e3;
-  --settings-control-border: #716a7e;
-  --settings-primary: #65539d;
-  --settings-tab-bg: #3c3156;
-  --settings-tab-text: #e0d6f2;
-  --settings-danger: #ffb4b4;
-  --settings-danger-bg: #321b25;
+  --bg-primary: #000;
+  --bg-secondary: #0e0e11;
+  --bg-elevated: #18181d;
+  --text-primary: #ededf2;
+  --text-secondary: #a8a8b5;
+  --text-muted: #9898a8;
+  --border-color: #27272e;
+  --color-accent: #a5b4fc;
+  --settings-control-border: #555563;
+  --settings-primary: #4f46e5;
+  --settings-tab-bg: rgba(124, 58, 237, 0.22);
+  --settings-tab-text: #ffffff;
+  --settings-danger: #fca5a5;
+  --settings-danger-bg: #2b1418;
   background: var(--bg-primary);
   color: var(--text-primary);
 
@@ -383,12 +383,15 @@
 .settings-page__sync-error { overflow-wrap: anywhere; }
 
 :root[data-reading-theme=violet] .settings-page {
-  --bg-primary: #1b1926;
-  --bg-secondary: #242131;
-  --bg-elevated: #302c40;
-  --text-primary: #dad6e5;
-  --text-secondary: #b0aabc;
-  --border-color: #433c53;
+  --bg-primary: #0f0f23;
+  --bg-secondary: #19192e;
+  --bg-elevated: #252540;
+  --text-primary: #f2f1f8;
+  --text-secondary: #b4b2cc;
+  --text-muted: #a2a0bc;
+  --border-color: rgba(255, 255, 255, 0.1);
+  --settings-control-border: #5d5a7a;
+  background: linear-gradient(180deg, #0f0f23 0%, #1a1a2e 100%);
 }
 
 :root[data-reading-theme=light] .settings-page {
