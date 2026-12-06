@@ -587,7 +587,7 @@ export const SongPage = () => {
               <div className="song-page__reading-actions" ref={setHeaderControls} />
               <button
                 type="button"
-                className="song-page__btn song-page__btn--secondary song-page__btn--setlist"
+                className="song-page__btn song-page__btn--secondary song-page__btn--icon"
                 disabled={addingToSet}
                 onClick={() => void addToSet()}
                 aria-label="Add to setlist"
@@ -598,7 +598,7 @@ export const SongPage = () => {
               {currentSetlist?.songIds.includes(id ?? "") && (
                 <button
                   type="button"
-                  className="song-page__btn song-page__btn--secondary song-page__btn--setlist"
+                  className="song-page__btn song-page__btn--secondary song-page__btn--icon"
                   disabled={addingToSet}
                   onClick={() => void removeFromSet()}
                   aria-label="Remove from setlist"
@@ -608,24 +608,12 @@ export const SongPage = () => {
                 </button>
               )}
               <Link
-                to={
-                  occurrence.list
-                    ? `/perform/setlist/${occurrence.list.id}?occurrence=${occurrenceIndex}`
-                    : `/perform/song/${id}`
-                }
-                className="song-page__btn song-page__btn--secondary"
-                state={{ exitToSong: true }}
-              >
-                <ActionIcon name="perform" />
-                Perform
-              </Link>
-              <Link
                 to={`/print/song/${id}?transpose=${readingDetails.transpose}${occurrence.list ? `&setlist=${occurrence.list.id}&occurrence=${occurrenceIndex}` : ""}`}
-                className="song-page__btn song-page__btn--secondary"
+                className="song-page__btn song-page__btn--secondary song-page__btn--icon"
+                aria-label="Print"
                 title="Print this song or save it as PDF, in the key shown"
               >
                 <ActionIcon name="print" />
-                Print
               </Link>
             </>
           )}
@@ -680,6 +668,20 @@ export const SongPage = () => {
               <ActionIcon name="edit" />
               Edit
             </button>
+          )}
+          {!isEditing && (
+            <Link
+              to={
+                occurrence.list
+                  ? `/perform/setlist/${occurrence.list.id}?occurrence=${occurrenceIndex}`
+                  : `/perform/song/${id}`
+              }
+              className="song-page__btn song-page__btn--secondary"
+              state={{ exitToSong: true }}
+            >
+              <ActionIcon name="perform" />
+              Perform
+            </Link>
           )}
         </div>
       </header>

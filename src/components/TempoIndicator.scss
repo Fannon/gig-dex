@@ -28,7 +28,7 @@
 
       &.active { background: #fbbf24; box-shadow: 0 0 5px #fbbf2480; }
       &[data-first=true] {
-        border: 1px solid #67e8f9;
+        border: 1px solid #67e8f9ac;
         &.active { background: #22d3ee; box-shadow: 0 0 6px #22d3ee80; }
       }
     }
@@ -57,16 +57,21 @@
 }
 
 .song-page .tempo-indicator--badge {
-  gap: .45rem;
+  gap: .55rem;
+  padding: .3rem .7rem;
   border: 0;
   background: #134044;
   color: #99e5dc;
-  font-size: .75rem;
+  font-size: .85rem;
   font-weight: 500;
 
-  .tempo-indicator__dots > span {
-    inline-size: 9px;
-    block-size: 17px;
+  .tempo-indicator__dots {
+    gap: 5px;
+
+    > span {
+      inline-size: 11px;
+      block-size: 20px;
+    }
   }
 }
 :root[data-reading-theme=light] .app-shell .tempo-indicator--badge { background: #d4e6df; color: #256153; .tempo-indicator__label { color: #256153; } }

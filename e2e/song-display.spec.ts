@@ -36,7 +36,7 @@ for (const viewport of [
     await expect(tempo).toHaveText("73 BPM | 6/8");
     await expect(tempo).toHaveAttribute("title", /6\/8: 6 beats/);
     await expect(tempo.locator("[data-beat]")).toHaveCount(6);
-    await expect(tempo.locator("[data-beat]").first()).toHaveCSS("height", "17px");
+    await expect(tempo.locator("[data-beat]").first()).toHaveCSS("height", "20px");
     await expect(page.locator(".song-page__title-row")).not.toContainText("6/8");
     const badgeColors = await page
       .locator(".song-page__key, .tempo-indicator--badge")
