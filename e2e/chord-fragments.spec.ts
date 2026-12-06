@@ -66,6 +66,7 @@ for (const viewport of [
     );
     expect((await lines.first().locator(".lyrics").allTextContents()).join("")).toBe("Follow the lantern home");
     expect((await lines.first().locator(".chord").allTextContents()).filter(Boolean)).toEqual(["C", "Am7", "D", "G"]);
+    await page.getByRole("button", { name: "Display options", exact: true }).click();
     await page.getByText("Chords", { exact: true }).click();
     await expect(lines.locator(".chord").first()).toBeHidden();
     await expect(lines.first()).toContainText("Follow");

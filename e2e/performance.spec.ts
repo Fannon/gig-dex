@@ -101,7 +101,7 @@ test("setlist drafts survive rejected Escape and cancel, and save without discar
   await expect(modal.getByLabel("Name", { exact: true })).toHaveValue("Unsaved setlist");
   await modal.getByRole("button", { name: "Create", exact: true }).click();
   await expect(modal).not.toBeVisible();
-  await expect(page.locator(".setlists-page__content h2")).toContainText("Unsaved setlist");
+  await expect(page.locator(".setlists-page__title")).toContainText("Unsaved setlist");
 });
 
 test("compact performance header, meter dots, keyboard and swipe navigation", async ({ page }) => {
@@ -232,7 +232,7 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
   await expect(page).toHaveURL(new RegExp(`/setlist/${list}$`));
   await expect(page.getByRole("complementary", { name: "Library sidebar" })).toHaveCount(0);
   await page.getByRole("button", { name: /Second synthetic song/ }).click();
-  await page.getByRole("link", { name: "Open song ↗" }).click();
+  await page.getByRole("link", { name: "Open song", exact: true }).click();
   await expect(page).toHaveURL(/\/song\/[^?]+\?setlist=[^&]+&occurrence=1$/);
   const sidebarToggle = page.getByRole("button", { name: "Toggle sidebar" });
   await expect(sidebarToggle).toHaveAttribute("aria-expanded", "false");

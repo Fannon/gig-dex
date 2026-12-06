@@ -20,6 +20,10 @@ const paths = {
   sync: "M20 11a8.1 8.1 0 0 0-15.5-2M4 4v5h5M4 13a8.1 8.1 0 0 0 15.5 2M20 20v-5h-5",
   update: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4",
   print: "M6 9V3h12v6M6 17H4v-6h16v6h-2M8 14h8v7H8z",
+  copy: "M8 8h12v12H8zM4 16V4h12",
+  open: "M7 17L17 7M9 7h8v8",
+  arrowUp: "M12 19V5m-6 6 6-6 6 6",
+  arrowDown: "M12 5v14m-6-6 6 6 6-6",
   info: "M12 11v6M12 7h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
 };
 export function ActionIcon({ name }: { name: keyof typeof paths }) {

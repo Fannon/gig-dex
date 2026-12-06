@@ -49,12 +49,13 @@ test("saved songs, setlists and deletions refresh other tabs without focus or an
   let dialog = page.getByRole("dialog", { name: "New setlist", exact: true });
   await dialog.getByLabel("Name", { exact: true }).fill("Shared set");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(observer.locator(".setlists-page__content h2")).toHaveText("Shared set");
-  await page.getByRole("button", { name: "Edit details", exact: true }).click();
+  await expect(observer.locator(".setlists-page__title")).toHaveText("Shared set");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   dialog = page.getByRole("dialog", { name: "Edit setlist", exact: true });
   await dialog.getByLabel("Name", { exact: true }).fill("Renamed set");
   await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(observer.locator(".setlists-page__content h2")).toHaveText("Renamed set");
+  await expect(observer.locator(".setlists-page__title")).toHaveText("Renamed set");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("button", { name: "Delete setlist", exact: true }).click();
   await expect(observer.getByText("No setlists yet", { exact: true })).toBeVisible();
 

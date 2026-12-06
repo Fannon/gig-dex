@@ -42,8 +42,8 @@ test("shared header, collapsible sidebar and global keyboard search", async ({ p
   const sidebarToggle = page.getByRole("button", { name: "Toggle sidebar" });
   await expect(sidebarToggle).toBeVisible();
   await page.goto(`./setlist/${list}`);
-  await expect(page.getByRole("link", { name: "Perform setlist ↗" })).toBeVisible();
-  await page.getByRole("link", { name: "Perform setlist ↗" }).click();
+  await expect(page.getByRole("link", { name: "Perform", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Perform", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Lantern", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "← Exit" }).click();
   await page.reload();
@@ -159,7 +159,7 @@ test("sidebar adds and reorders songs, and opens occurrence settings in Songs mo
 test("setlist date persists, is searchable and survives duplication", async ({ page }) => {
   const { list } = await seed(page);
   await page.goto(`./setlist/${list}`);
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const date = page.getByRole("dialog").getByLabel("Date", { exact: true });
   await expect(date).toHaveAttribute("placeholder", "YYYY-MM-DD");
   await date.fill("2026-02-31");
@@ -168,20 +168,11 @@ test("setlist date persists, is searchable and survives duplication", async ({ p
   expect(await date.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(false);
   await date.fill("2026-12-24");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("region", { name: "Setlist content" }).locator("time")).toHaveAttribute(
-    "datetime",
-    "2026-12-24",
-  );
+  await expect(page.locator(".setlists-page__header time")).toHaveAttribute("datetime", "2026-12-24");
   await page.reload();
-  await expect(page.getByRole("region", { name: "Setlist content" }).locator("time")).toHaveAttribute(
-    "datetime",
-    "2026-12-24",
-  );
+  await expect(page.locator(".setlists-page__header time")).toHaveAttribute("datetime", "2026-12-24");
   await page.getByRole("button", { name: "Duplicate", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Setlist content" }).locator("time")).toHaveAttribute(
-    "datetime",
-    "2026-12-24",
-  );
+  await expect(page.locator(".setlists-page__header time")).toHaveAttribute("datetime", "2026-12-24");
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Search library" });
   await dialog.getByLabel("Search songs and setlists").fill("2026-12-24");
@@ -189,10 +180,10 @@ test("setlist date persists, is searchable and survives duplication", async ({ p
   await screenshots();
   await page.screenshot({ path: "reports/workspace/compact-search.png" });
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("dialog").getByLabel("Date", { exact: true }).fill("");
   await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByRole("region", { name: "Setlist content" }).locator("time")).toHaveCount(0);
+  await expect(page.locator(".setlists-page__header time")).toHaveCount(0);
 });
 
 test("sidebar New song clears previous content and dirty navigation remains guarded", async ({ page }) => {
@@ -430,9 +421,7 @@ test("Add to setlist creates one dated setlist when none is selected and then ap
   await page.reload();
   await expect(rows).toHaveCount(2);
   await page.goto(`./setlist/${list}`);
-  await expect(
-    page.getByRole("region", { name: "Setlist content" }).getByRole("heading", { name: "Lantern Gig" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Lantern Gig", exact: true })).toBeVisible();
   await page.goto(`./song/${song}`);
   await expect(page.getByRole("button", { name: /^Setlist: Lantern Gig/ })).toBeVisible();
   await action.click();

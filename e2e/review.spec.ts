@@ -160,9 +160,9 @@ test("setlist navigation clamps invalid occurrences and reports modal save failu
     history.pushState(null, "", `./${id}?song=99`);
     dispatchEvent(new PopStateEvent("popstate"));
   }, ids.second);
-  await expect(page.locator(".setlists-page__content h2")).toHaveText("Second set");
+  await expect(page.locator(".setlists-page__title")).toHaveText("Second set");
   await expect(page.locator(".setlists-page__preview h2")).toHaveText("Review song");
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Edit setlist" });
   await dialog.getByLabel("Name", { exact: true }).fill("Unsaved name");
   await page.evaluate(() => {

@@ -8,9 +8,7 @@ async function create(page: Page, name: string, tags = "") {
   await dialog.getByLabel("Tags", { exact: true }).fill(tags);
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Setlist content" }).getByRole("heading", { name, exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
 }
 
 async function seed(page: Page) {
@@ -55,14 +53,15 @@ test("browse and create a tagged setlist, persist details, and delete it", async
   await expect(page.getByText("No setlists yet")).toBeVisible();
   await create(page, "My Gig", "rock, local, rock");
   await expect(page).toHaveURL(/\/setlist\/[^/]+$/);
-  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("dialog").getByLabel("Description").fill("Saturday night");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("dialog", { name: "Edit setlist" })).not.toBeVisible();
   await page.reload();
   await expect(page.getByRole("region", { name: "Setlist content" })).toContainText("Saturday night");
   await expect(page.locator(".setlists-page__item .setlists-page__tags span")).toHaveText(["rock", "local"]);
-  await page.getByRole("button", { name: "Delete setlist" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Delete setlist", exact: true }).click();
   await expect(page.getByText("No setlists yet")).toBeVisible();
   // Deleting is immediate; Undo brings the setlist back with its details.
   await page.getByRole("status").filter({ hasText: "Deleted" }).getByRole("button", { name: "Undo" }).click();
@@ -94,17 +93,14 @@ test("duplicate preserves tags, description and repeated song order while change
 }) => {
   await seed(page);
   await page.getByRole("button", { name: "Duplicate", exact: true }).click();
-  await expect(page.locator(".setlists-page__content h2")).toHaveText("Acoustic Friday (copy)");
+  await expect(page.locator(".setlists-page__title")).toHaveText("Acoustic Friday (copy)");
   await expect(page.locator(".setlists-page__song strong")).toHaveText([
     "Harbor Lights",
     "Morning Train",
     "Harbor Lights",
   ]);
-  await expect(page.locator(".setlists-page__detail-header")).toContainText("Two sets at the harbor café");
-  await expect(page.locator(".setlists-page__detail-header .setlists-page__tags span")).toHaveText([
-    "acoustic",
-    "café",
-  ]);
+  await expect(page.locator(".setlists-page__description-banner")).toContainText("Two sets at the harbor café");
+  await expect(page.locator(".setlists-page__header .setlists-page__tags span")).toHaveText(["acoustic", "café"]);
   await page.getByRole("button", { name: "Remove song 1", exact: true }).click();
   await expect(page.locator(".setlists-page__song strong")).toHaveText(["Morning Train", "Harbor Lights"]);
   await page.getByRole("button", { name: "Move song 2 up", exact: true }).click();
@@ -119,7 +115,7 @@ test("duplicate preserves tags, description and repeated song order while change
     "Harbor Lights",
   ]);
   await page.goBack();
-  await expect(page.locator(".setlists-page__content h2")).toHaveText("Acoustic Friday (copy)");
+  await expect(page.locator(".setlists-page__title")).toHaveText("Acoustic Friday (copy)");
   await page.reload();
   await expect(page.locator(".setlists-page__song strong")).toHaveText(["Harbor Lights", "Morning Train"]);
 });
@@ -152,8 +148,10 @@ for (const viewport of [
     await seed(page);
     if (viewport.width <= 950) await page.getByRole("button", { name: "Harbor Lights", exact: false }).first().click();
     await expect(page.locator(".song-view")).toHaveAttribute("data-layout", "scroll");
+    await page.getByRole("button", { name: "Display options", exact: true }).click();
     await expect(page.locator(".song-view__value").nth(1)).toHaveText("18px");
     await expect(page.getByRole("button", { name: "Auto", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Display options", exact: true }).click();
     const wrapper = page.getByRole("region", { name: "Song lyrics and chords", exact: true });
     await wrapper.evaluate((element) => {
       element.scrollTop = element.scrollHeight;
