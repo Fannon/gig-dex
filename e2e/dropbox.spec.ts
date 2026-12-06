@@ -51,7 +51,8 @@ for (const theme of ["black", "light"]) {
       .toBeGreaterThanOrEqual(1);
     await page.screenshot({ path: `reports/settings/sync-running-${theme}-1280.png` });
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByRole("button", { name: "Toggle sidebar", exact: true })).toHaveCount(0);
+    const sidebar = page.getByRole("button", { name: "Toggle sidebar", exact: true });
+    if ((await sidebar.getAttribute("aria-expanded")) === "true") await sidebar.click();
     await host.getByRole("heading").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `reports/settings/sync-running-${theme}-390.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

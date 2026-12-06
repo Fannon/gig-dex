@@ -92,9 +92,16 @@
 
   > span {
     flex: 1;
-    background: color-mix(in srgb, var(--color-accent) 62%, var(--bg-secondary));
+    background: color-mix(in oklab, var(--color-accent) 26%, var(--bg-secondary));
 
     &[data-current=true] { background: var(--color-accent); }
+  }
+}
+
+@media (forced-colors: active) {
+  .performance-page__progress > span {
+    border-block-end: 2px solid CanvasText;
+    &[data-current=true] { border-block-end: 4px solid Highlight; }
   }
 }
 

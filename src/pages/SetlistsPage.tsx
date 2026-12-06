@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { createPortal } from "react-dom";
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import type { LibraryWorkspaceContext } from "../components/LibraryWorkspace";
 import { WorkspaceDialog } from "../components/WorkspaceDialog";
 import {
   addSetlist,
@@ -33,7 +35,7 @@ import "./SetlistsPage.scss";
 
 const SongView = lazy(() => import("../components/SongView").then((module) => ({ default: module.SongView })));
 
-type Panel = "library" | "content" | "preview";
+type Panel = "content" | "preview";
 type Draft = {
   id?: string;
   name: string;
@@ -48,6 +50,7 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
 export const SetlistsPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { sidebarHost, sidebarOpen, setSidebarOpen } = useOutletContext<LibraryWorkspaceContext>();
   const [searchParams] = useSearchParams();
   const routeSongIndex = Number(searchParams.get("song") ?? 0);
   const [setlists, setSetlists] = useState<Setlist[]>([]);
@@ -60,7 +63,7 @@ export const SetlistsPage = () => {
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
   const [tag, setTag] = useState("");
   const [sort, setSort] = useState("updated");
-  const [panel, setPanel] = useState<Panel>("library");
+  const [panel, setPanel] = useState<Panel>("content");
   const [songIndex, setSongIndex] = useState(0);
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -70,6 +73,9 @@ export const SetlistsPage = () => {
   useEffect(() => {
     setSearch(routeQuery);
   }, [routeQuery]);
+  useEffect(() => {
+    if (!id && window.matchMedia("(max-width: 800px)").matches) setSidebarOpen(true);
+  }, [id, setSidebarOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -155,6 +161,7 @@ export const SetlistsPage = () => {
     navigate(`/setlist/${listId}${params.size ? `?${params}` : ""}`);
     setSongIndex(0);
     setPanel("content");
+    if (window.matchMedia("(max-width: 800px)").matches) setSidebarOpen(false);
   };
   // Route navigation (including browser Back) resets occurrence selection.
   // biome-ignore lint/correctness/useExhaustiveDependencies: Route identity resets selection.
@@ -263,7 +270,7 @@ export const SetlistsPage = () => {
       setSetlists(remaining);
       navigate(remaining.length ? `/setlist/${remaining[remaining.length - 1].id}` : "/setlists");
       setSongIndex(0);
-      setPanel("library");
+      setPanel("content");
     });
   };
   const reorder = (from: number, to: number) =>
@@ -332,8 +339,103 @@ export const SetlistsPage = () => {
     setDropSlot(slot);
   };
 
+  const setlistLibrary = (
+    <section className="setlists-sidebar" aria-label="Setlist library">
+      <div className="library-sidebar__heading-row">
+        <h2 className="library-sidebar__heading">
+          <span>Setlists</span>
+          <span>{setlists.length}</span>
+        </h2>
+        <button
+          type="button"
+          className="library-sidebar__add"
+          aria-label="Add setlist"
+          title="New setlist"
+          onClick={() => openNewDraft()}
+        >
+          +
+        </button>
+      </div>
+      <div className="library-sidebar__panel setlists-sidebar__panel">
+        <div className="setlists-sidebar__filters">
+          <label className="sr-only" htmlFor="setlist-search">
+            Search setlists
+          </label>
+          <input
+            id="setlist-search"
+            type="search"
+            placeholder="Name, date, or #tag…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <div className="setlists-sidebar__filter-row">
+            <label>
+              <span>Sort</span>
+              <select aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value)}>
+                <option value="updated">Recently updated</option>
+                <option value="date">Gig date (newest first)</option>
+                <option value="name">Name A–Z</option>
+                <option value="name-desc">Name Z–A</option>
+                <option value="songs">Most songs</option>
+              </select>
+            </label>
+            <label>
+              <span>Tags</span>
+              <select aria-label="Tags" value={tag} onChange={(event) => setTag(event.target.value)}>
+                <option value="">All tags</option>
+                {tags.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+        <div className="library-sidebar__links setlists-sidebar__list">
+          {loading ? (
+            <p className="setlists-sidebar__empty">Loading setlists…</p>
+          ) : !setlists.length ? (
+            <div className="setlists-sidebar__empty">
+              <h3>No setlists yet</h3>
+              <p>Create a setlist for your next gig.</p>
+              <button type="button" className="setlists-sidebar__create" onClick={() => openNewDraft()}>
+                Create setlist
+              </button>
+            </div>
+          ) : !filtered.length ? (
+            <p className="setlists-sidebar__empty">No matching setlists. Try another name or tag.</p>
+          ) : (
+            filtered.map((list) => (
+              <button
+                type="button"
+                key={list.id}
+                className="setlists-page__item"
+                aria-pressed={selected?.id === list.id}
+                onClick={() => select(list.id)}
+              >
+                <h3>{list.name}</h3>
+                <small>
+                  {list.songIds.length} {list.songIds.length === 1 ? "song" : "songs"} ·{" "}
+                  {list.date ? displayCalendarDate(list.date) : new Date(list.lastModified).toLocaleDateString()}
+                </small>
+                {list.description && <small className="setlists-page__description">{list.description}</small>}
+                {!!list.tags?.length && (
+                  <span className="setlists-page__tags">
+                    {list.tags.map((value) => (
+                      <span key={value}>{value}</span>
+                    ))}
+                  </span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </section>
+  );
+
   return (
     <div className="setlists-page" data-panel={panel}>
+      {sidebarHost && createPortal(setlistLibrary, sidebarHost)}
       <header className="setlists-page__header">
         <h1>Setlists</h1>
         <button type="button" className="setlists-page__add primary" onClick={() => openNewDraft()}>
@@ -346,9 +448,17 @@ export const SetlistsPage = () => {
         </p>
       )}
       <nav className="setlists-page__tabs" aria-label="Setlist panels">
+        <button
+          type="button"
+          className="setlists-page__tab-library"
+          aria-controls="library-sidebar"
+          aria-expanded={sidebarOpen}
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+        >
+          Setlists
+        </button>
         {(
           [
-            ["library", "Setlists"],
             ["content", "Songs"],
             ["preview", "Preview"],
           ] as const
@@ -359,82 +469,6 @@ export const SetlistsPage = () => {
         ))}
       </nav>
       <main className="setlists-page__workspace" aria-busy={loading}>
-        <section className="setlists-page__library" aria-label="Setlist library">
-          <div className="setlists-page__panel-heading">
-            <h2>Your setlists</h2>
-            <span>{setlists.length}</span>
-          </div>
-          <div className="setlists-page__filters">
-            <label className="sr-only" htmlFor="setlist-search">
-              Search setlists
-            </label>
-            <input
-              id="setlist-search"
-              type="search"
-              placeholder="Search names, tags, descriptions…"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <div className="setlists-page__filter-row">
-              <label>
-                Sort
-                <select aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value)}>
-                  <option value="updated">Recently updated</option>
-                  <option value="date">Gig date (newest first)</option>
-                  <option value="name">Name A–Z</option>
-                  <option value="name-desc">Name Z–A</option>
-                  <option value="songs">Most songs</option>
-                </select>
-              </label>
-              <label>
-                Tags
-                <select aria-label="Tags" value={tag} onChange={(event) => setTag(event.target.value)}>
-                  <option value="">All tags</option>
-                  {tags.map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </div>
-          <div className="setlists-page__list">
-            {loading ? (
-              <p className="setlists-page__empty">Loading setlists…</p>
-            ) : !setlists.length ? (
-              <div className="setlists-page__empty">
-                <h3>No setlists yet</h3>
-                <p>Create a setlist for your next gig.</p>
-                <button type="button" className="primary" onClick={() => openNewDraft()}>
-                  Create setlist
-                </button>
-              </div>
-            ) : !filtered.length ? (
-              <p className="setlists-page__empty">No matching setlists. Try another name or tag.</p>
-            ) : (
-              filtered.map((list) => (
-                <button
-                  type="button"
-                  key={list.id}
-                  className="setlists-page__item"
-                  aria-pressed={selected?.id === list.id}
-                  onClick={() => select(list.id)}
-                >
-                  <h3>{list.name}</h3>
-                  <p>
-                    {list.songIds.length} {list.songIds.length === 1 ? "song" : "songs"} ·{" "}
-                    {list.date ? displayCalendarDate(list.date) : new Date(list.lastModified).toLocaleDateString()}
-                  </p>
-                  {list.description && <p className="setlists-page__description">{list.description}</p>}
-                  <div className="setlists-page__tags">
-                    {list.tags?.map((value) => (
-                      <span key={value}>{value}</span>
-                    ))}
-                  </div>
-                </button>
-              ))
-            )}
-          </div>
-        </section>
         <section className="setlists-page__content" aria-label="Setlist content">
           {selected ? (
             <>
@@ -619,9 +653,19 @@ export const SetlistsPage = () => {
             </>
           ) : (
             <div className="setlists-page__empty">
-              {id && !loading
-                ? "This setlist no longer exists. Select another setlist."
-                : "Select a setlist to start planning."}
+              {id && !loading ? (
+                "This setlist no longer exists. Select another setlist."
+              ) : !loading && !setlists.length && !sidebarOpen ? (
+                <>
+                  <h3>No setlists yet</h3>
+                  <p>Create a setlist for your next gig.</p>
+                  <button type="button" className="primary" onClick={() => openNewDraft()}>
+                    Create setlist
+                  </button>
+                </>
+              ) : (
+                "Select a setlist to start planning."
+              )}
             </div>
           )}
         </section>

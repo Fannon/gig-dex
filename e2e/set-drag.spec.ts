@@ -114,7 +114,9 @@ test("song and Sets headers share compact sizing and the Sets preview remains us
   const setHeight = await page.locator(".setlists-page__header").evaluate((el) => el.getBoundingClientRect().height);
   expect(setHeight).toBe(songHeight);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("button", { name: "Toggle sidebar" })).toHaveCount(0);
+  const sidebarToggle = page.getByRole("button", { name: "Toggle sidebar", exact: true });
+  await expect(sidebarToggle).toBeVisible();
+  if ((await sidebarToggle.getAttribute("aria-expanded")) === "true") await sidebarToggle.click();
   await page
     .getByRole("navigation", { name: "Setlist panels" })
     .getByRole("button", { name: "Songs", exact: true })

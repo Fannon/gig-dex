@@ -565,7 +565,7 @@
 .song-page__btn { min-height: 38px; svg { flex-shrink: 0; } }
 .song-page__btn--icon { min-width: 38px; justify-content: center; svg { width: 20px; height: 20px; } }
 
-.song-page__set-count { font-size: .75rem; color: var(--accent-color, #a78bfa); white-space: nowrap; }
+.song-page__set-count { font-size: .75rem; color: var(--color-accent, #a78bfa); white-space: nowrap; }
 
 .song-page__reading-actions { display: flex; align-items: center; gap: .3rem; }
 .song-page__reading-actions .song-view__buttons { padding: 1px; }

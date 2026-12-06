@@ -24,6 +24,9 @@ html, body, #root {
  .app-shell, .app-route, .song-page, .home-page, .setlists-page, .performance-page, .song-view__wrapper { background: #000; }
  .workspace-topbar, .library-sidebar, .workspace-search, .performance-page__options, .setlists-page__modal { background: #0b0b0b; }
  .song-view__controls, .song-page__header, .setlists-page__header { background: #111; }
+ .setlists-page__preview { background: #070707; }
+ .setlists-page :is(input, select, textarea) { background: #141414; border-color: #333; }
+ .performance-page__bar :is(button, .performance-page__edit), .performance-page .tempo-indicator { background: #181818; border-color: #3a3a44; }
 }
 :root[data-reading-theme=light] {
  color-scheme: light;
@@ -53,7 +56,7 @@ html, body, #root {
   background: $surface; color: $ink; border: 1px solid $line; box-shadow: 0 1px 1px rgba(35, 36, 42, .04);
   &:hover:not(:disabled) { border-color: $control-line; background: #faf9fc; }
  }
- .app-shell :is(.song-page__btn--primary, .song-page__mode-btn--active, .song-view__btn--active, .setlists-page__tabs button[aria-pressed=true], .setlists-page__add, .setlists-page .primary, .home-page__demo-btn, .settings-page__sync-btn, .print-page__print) {
+ .app-shell :is(.song-page__btn--primary, .song-page__mode-btn--active, .song-view__btn--active, .setlists-page__tabs button[aria-pressed=true], .setlists-page__add, .setlists-page .primary, .setlists-sidebar__create, .home-page__demo-btn, .settings-page__sync-btn, .print-page__print) {
   background: $violet; color: #fff; border-color: $violet;
   &:hover:not(:disabled) { background: $violet-strong; border-color: $violet-strong; }
  }
@@ -63,10 +66,15 @@ html, body, #root {
 
  // Flat navigation controls: tabs and the sidebar's section headers keep the chrome look.
  .app-shell .settings-page__tabs button { background: transparent; border-color: transparent; box-shadow: none; }
+ .app-shell .workspace-topbar nav a { color: $ink-2; &:hover:not(.active) { color: $ink; background: rgba(35, 36, 42, .06); } }
  .app-shell :is(.library-sidebar__heading-row, .library-sidebar__heading) { background: #e7e4de; border-color: transparent; box-shadow: none; }
+ .app-shell .library-sidebar .library-sidebar__add { background: transparent; border-color: transparent; box-shadow: none; color: $violet; &:hover { background: $surface; } }
+ .app-shell .workspace-backdrop { background: rgba(35, 36, 42, .35); border: 0; box-shadow: none; &:hover { background: rgba(35, 36, 42, .35); } }
 
  // Selection and navigation.
- .app-shell .workspace-topbar nav a.active, .app-shell .library-sidebar__links a[aria-current=page], .app-shell .setlists-page__item[aria-pressed=true], .app-shell .setlists-page__song[data-selected=true] { background: $tint; color: var(--light-accent-text); }
+ .app-shell .library-sidebar .setlists-page__item { background: transparent; border-color: transparent; box-shadow: none; &:hover:not([aria-pressed=true]) { background: rgba(35, 36, 42, .05); border-color: transparent; } }
+ .app-shell .workspace-topbar nav a.active, .app-shell .library-sidebar__links a[aria-current=page], .app-shell .library-sidebar .setlists-page__item[aria-pressed=true], .app-shell .setlists-page__song[data-selected=true] { background: $tint; color: var(--light-accent-text); border-color: transparent; }
+ .app-shell .library-sidebar .setlists-page__item[aria-pressed=true] .setlists-page__tags span { background: rgba(255, 255, 255, .75); }
  .app-shell .home-page__fab { background: $violet; color: #fff; &:hover { background: $violet-strong; } }
 
  // Content cards and panels.
@@ -74,7 +82,6 @@ html, body, #root {
  .app-shell .home-page__songs li:is(:hover, :focus-within) { border-color: #b8acdf; background: $surface; }
  .app-shell :is(.home-page__tags-list button, .song-page__tag-inline) { background: $tint; color: #4b3a8c; border-color: transparent; box-shadow: none; }
  .app-shell .song-page__meta-tag { background: $tint; color: #46358c; }
- .app-shell .setlists-page__item { background: $surface; border-color: $line; }
  .app-shell .setlists-page__song { background: $surface; border-color: $line; }
  .app-shell .setlists-page__song-select { background: transparent; border: 0; box-shadow: none; small { color: $ink-3; } }
  .app-shell .setlists-page__song-actions button { background: $surface; }
@@ -99,5 +106,9 @@ html, body, #root {
   .label.section-verse { color: #5548a0; } .label.section-chorus { color: #087f75; } .label.section-prechorus { color: #28649a; } .label.section-bridge { color: #924195; } .label.section-intro { color: #715da0; } .label.section-outro { color: #8c641c; } .label.section-instrumental { color: #a15a2b; }
  }
  .app-shell .workspace-search__type { background: $tint; color: #493977; &[data-type=Setlist] { background: #dcefe8; color: #256153; } }
- .app-shell .tempo-indicator__dots > span { background: #b3aebe; &.active { background: #a86515; } &[data-first=true].active { background: #007d8f; } }
+ .app-shell .tempo-indicator__dots > span {
+  background: #b3aebe;
+  &.active { background: #a86515; box-shadow: none; }
+  &[data-first=true] { border-color: #007d8f; &.active { background: #007d8f; box-shadow: none; } }
+ }
 }

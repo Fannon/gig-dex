@@ -83,7 +83,8 @@ test("folder picker connects, survives reload, handles denied permission and swi
   await page.getByText("Configure Dropbox", { exact: true }).click();
   await page.screenshot({ path: "reports/local-folder/settings-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("button", { name: "Toggle sidebar", exact: true })).toHaveCount(0);
+  const sidebar = page.getByRole("button", { name: "Toggle sidebar", exact: true });
+  if ((await sidebar.getAttribute("aria-expanded")) === "true") await sidebar.click();
   await page.screenshot({ path: "reports/local-folder/settings-phone.png", fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   for (const button of await host.locator("button").all()) {

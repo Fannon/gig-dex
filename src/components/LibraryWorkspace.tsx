@@ -45,6 +45,9 @@ export interface LibraryWorkspaceContext {
   libraryError: string;
   refreshLibrary: () => void;
   openLibrarySearch: () => void;
+  sidebarHost: HTMLDivElement | null;
+  sidebarOpen: boolean;
+  setSidebarOpen: (open: boolean) => void;
   currentSetlistId: string | undefined;
   currentSetlist: Setlist | undefined;
   setlists: Setlist[];
@@ -82,6 +85,7 @@ export function LibraryWorkspace() {
   const [open, setOpen] = useState(
     () => readPreference("sidebar-open", window.matchMedia("(max-width: 800px)").matches ? "false" : "true") === "true",
   );
+  const [sidebarHost, setSidebarHost] = useState<HTMLDivElement | null>(null);
   const [songsExpanded, setSongsExpanded] = useState(() => readPreference("sidebar-songs", "true") === "true");
   const [listsExpanded, setListsExpanded] = useState(() => readPreference("sidebar-setlist", "true") === "true");
   const [chosen, setChosen] = useState(() => readPreference("sidebar-current-setlist"));
@@ -94,8 +98,9 @@ export function LibraryWorkspace() {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const performance = location.pathname.startsWith("/perform/");
+  const songsPage = location.pathname === "/" || location.pathname.startsWith("/song/");
   const setlistsPage = /^\/setlists?(?:\/|$)/.test(location.pathname);
-  const sidebarAvailable = !performance && !setlistsPage && !/^\/settings\/?$/.test(location.pathname);
+  const sidebarAvailable = !performance;
   const sidebarVisible = open && sidebarAvailable;
   const refresh = useCallback(() => {
     const sequence = ++refreshSequence.current;
@@ -288,6 +293,9 @@ export function LibraryWorkspace() {
       libraryError,
       refreshLibrary: refresh,
       openLibrarySearch,
+      sidebarHost,
+      sidebarOpen: open,
+      setSidebarOpen: setOpen,
       currentSetlistId: current?.id,
       currentSetlist: current,
       setlists: lists,
@@ -300,6 +308,8 @@ export function LibraryWorkspace() {
       libraryError,
       refresh,
       openLibrarySearch,
+      sidebarHost,
+      open,
       current,
       lists,
       songSetCounts,
@@ -377,16 +387,26 @@ export function LibraryWorkspace() {
             Gig-Dex
           </Link>
           <nav aria-label="Main navigation">
-            <NavLink to="/" end className={location.pathname.startsWith("/song/") ? "active" : undefined}>
+            <NavLink
+              to="/"
+              end
+              className={songsPage ? "active" : undefined}
+              aria-current={songsPage ? "page" : undefined}
+            >
               <ActionIcon name="songs" />
               Songs
             </NavLink>
-            <NavLink to="/setlists" className={setlistsPage ? "active" : undefined}>
+            <NavLink
+              to="/setlists"
+              className={setlistsPage ? "active" : undefined}
+              aria-current={setlistsPage ? "page" : undefined}
+            >
               <ActionIcon name="setlists" />
               Setlists
             </NavLink>
-            <NavLink to={pwaIssue ? "/settings?section=offline" : "/settings"} aria-label="Settings" title="Settings">
+            <NavLink to={pwaIssue ? "/settings?section=offline" : "/settings"}>
               <ActionIcon name="settings" />
+              Settings
               {pwaIssue && (
                 <span className="workspace-sync-alert" title="Offline app needs attention">
                   !
@@ -471,204 +491,218 @@ export function LibraryWorkspace() {
               onClick={() => setOpen(false)}
             />
             <aside id="library-sidebar" className="library-sidebar" aria-label="Library sidebar">
-              {(error || libraryError) && (
-                <p role="alert">
-                  {error || libraryError}{" "}
-                  <button type="button" onClick={refresh}>
-                    Retry
-                  </button>
-                </p>
-              )}
-              <section className="library-sidebar__section" data-expanded={songsExpanded}>
-                <div className="library-sidebar__heading-row">
-                  <button
-                    className="library-sidebar__heading"
-                    type="button"
-                    aria-expanded={songsExpanded}
-                    aria-controls="sidebar-songs"
-                    onClick={() => {
-                      setSongsExpanded(!songsExpanded);
-                      remember("sidebar-songs", String(!songsExpanded));
-                    }}
-                  >
-                    Songs{" "}
-                    <span>
-                      {songs.length} {songsExpanded ? "▾" : "▸"}
-                    </span>
-                  </button>
-                  <Link to="/song/new" className="library-sidebar__add" aria-label="Add song" title="Add song">
-                    +
-                  </Link>
-                </div>
-                {songsExpanded && (
-                  <div id="sidebar-songs" className="library-sidebar__panel">
-                    <input
-                      aria-label="Search sidebar songs"
-                      placeholder="Title, artist, or #tag…"
-                      value={songQuery}
-                      onChange={(event) => setSongQuery(event.target.value)}
-                    />
-                    <div className="library-sidebar__links">
-                      {filteredSongs.map((song) => (
-                        <div key={song.id} className="library-sidebar__song-row">
+              {setlistsPage ? (
+                <div className="library-sidebar__slot" ref={setSidebarHost} />
+              ) : (
+                <>
+                  {(error || libraryError) && (
+                    <p role="alert">
+                      {error || libraryError}{" "}
+                      <button type="button" onClick={refresh}>
+                        Retry
+                      </button>
+                    </p>
+                  )}
+                  <section className="library-sidebar__section" data-expanded={songsExpanded}>
+                    <div className="library-sidebar__heading-row">
+                      <button
+                        className="library-sidebar__heading"
+                        type="button"
+                        aria-expanded={songsExpanded}
+                        aria-controls="sidebar-songs"
+                        onClick={() => {
+                          setSongsExpanded(!songsExpanded);
+                          remember("sidebar-songs", String(!songsExpanded));
+                        }}
+                      >
+                        Songs{" "}
+                        <span>
+                          {songs.length} {songsExpanded ? "▾" : "▸"}
+                        </span>
+                      </button>
+                      <Link to="/song/new" className="library-sidebar__add" aria-label="Add song" title="Add song">
+                        +
+                      </Link>
+                    </div>
+                    {songsExpanded && (
+                      <div id="sidebar-songs" className="library-sidebar__panel">
+                        <input
+                          aria-label="Search sidebar songs"
+                          placeholder="Title, artist, or #tag…"
+                          value={songQuery}
+                          onChange={(event) => setSongQuery(event.target.value)}
+                        />
+                        <div className="library-sidebar__links">
+                          {filteredSongs.map((song) => (
+                            <div key={song.id} className="library-sidebar__song-row">
+                              <Link
+                                to={`/song/${song.id}`}
+                                draggable={!busy}
+                                onDragStart={(event) => {
+                                  dragged.current = { songId: song.id };
+                                  writeSongDrag(event, { songId: song.id }, song.title);
+                                }}
+                                onDragEnd={finishDrag}
+                                aria-current={location.pathname === `/song/${song.id}` ? "page" : undefined}
+                                onClick={() => {
+                                  if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
+                                }}
+                              >
+                                <strong>{song.title}</strong>
+                                <small>{[song.subtitle, song.artist].filter(Boolean).join(" · ")}</small>
+                              </Link>
+                            </div>
+                          ))}
+                          {!filteredSongs.length && <p>{songs.length ? "No matching songs" : "No songs yet"}</p>}
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                  <section className="library-sidebar__section" data-expanded={listsExpanded}>
+                    <button
+                      className="library-sidebar__heading"
+                      type="button"
+                      aria-expanded={listsExpanded}
+                      aria-controls="sidebar-setlist"
+                      onClick={() => {
+                        setListsExpanded(!listsExpanded);
+                        remember("sidebar-setlist", String(!listsExpanded));
+                      }}
+                    >
+                      <span title={current?.name}>Setlist: {current?.name ?? "None selected"}</span>{" "}
+                      <span>{listsExpanded ? "▾" : "▸"}</span>
+                    </button>
+                    {listsExpanded && (
+                      // biome-ignore lint/a11y/noStaticElementInteractions: Adding is available through Add to Set; Alt+arrows reorder entries.
+                      <div
+                        id="sidebar-setlist"
+                        className="library-sidebar__panel"
+                        data-drop-end={dropSlot === current?.songIds.length}
+                        onDragOver={(event) => {
+                          if (
+                            (!dragged.current && !event.dataTransfer.types.includes(songDragType)) ||
+                            !current ||
+                            busy
+                          )
+                            return;
+                          event.preventDefault();
+                          setDropSlot(current.songIds.length);
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          if (current) drop(current.songIds.length, readSongDrag(event));
+                        }}
+                      >
+                        {current ? (
+                          <div className="library-sidebar__links">
+                            {current.songIds.map((id, index) => (
+                              // biome-ignore lint/a11y/noStaticElementInteractions: Alt+arrows reorder entries with the keyboard.
+                              <div
+                                // Rows represent ordered occurrences.
+                                key={`${id}:${index}`}
+                                data-drop-before={dropSlot === index}
+                                data-drop-after={index === current.songIds.length - 1 && dropSlot === index + 1}
+                                onDragOver={(event) => {
+                                  if ((!dragged.current && !event.dataTransfer.types.includes(songDragType)) || busy)
+                                    return;
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  const box = event.currentTarget.getBoundingClientRect();
+                                  setDropSlot(index + (event.clientY > box.y + box.height / 2 ? 1 : 0));
+                                }}
+                                onDrop={(event) => {
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  drop(dropSlot ?? index, readSongDrag(event));
+                                }}
+                                className="library-sidebar__song-row"
+                              >
+                                <Link
+                                  to={`/song/${id}?setlist=${current.id}&occurrence=${index}`}
+                                  draggable={!busy}
+                                  onDragStart={(event) => {
+                                    dragged.current = { index, listId: current.id };
+                                    writeSongDrag(
+                                      event,
+                                      { songId: id, index, listId: current.id },
+                                      songMap.get(id)?.title ?? "Song",
+                                    );
+                                  }}
+                                  onDragEnd={finishDrag}
+                                  title="Drag to reorder; Alt+Up/Down moves, Alt+Delete removes this entry"
+                                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+Delete"
+                                  onKeyDown={(event) => {
+                                    if (event.altKey && event.key === "Delete") {
+                                      event.preventDefault();
+                                      void changeSetlist(undefined, undefined, undefined, index);
+                                    }
+                                    const delta = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+                                    if (event.altKey && delta) {
+                                      event.preventDefault();
+                                      void changeSetlist(undefined, index, index + delta);
+                                    }
+                                  }}
+                                  onClick={() => {
+                                    if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
+                                  }}
+                                >
+                                  <strong>
+                                    {index + 1}. {songMap.get(id)?.title ?? "Missing song"}
+                                  </strong>
+                                  <small>{settingLabel(songMap.get(id), current.songSettings?.[index])}</small>
+                                </Link>
+                              </div>
+                            ))}
+                            {!current.songIds.length && <p>Drag songs here or use + Setlist.</p>}
+                            <div
+                              className="library-sidebar__drop-end"
+                              data-active={dropSlot === current.songIds.length}
+                            >
+                              Drop here to append
+                            </div>
+                            {/* biome-ignore lint/a11y/noStaticElementInteractions: Alt+Delete on an entry provides a keyboard alternative. */}
+                            <div
+                              className="library-sidebar__drop-remove"
+                              data-active={dropSlot === -1}
+                              onDragOver={(event) => {
+                                if ((!dragged.current && !event.dataTransfer.types.includes(songDragType)) || busy)
+                                  return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                setDropSlot(-1);
+                              }}
+                              onDrop={(event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                const source = readSongDrag(event);
+                                finishDrag();
+                                if (
+                                  source?.listId === current.id &&
+                                  source.index !== undefined &&
+                                  current.songIds[source.index] === source.songId
+                                )
+                                  void changeSetlist(undefined, undefined, undefined, source.index);
+                              }}
+                            >
+                              Drop here to remove
+                            </div>
+                          </div>
+                        ) : (
                           <Link
-                            to={`/song/${song.id}`}
-                            draggable={!busy}
-                            onDragStart={(event) => {
-                              dragged.current = { songId: song.id };
-                              writeSongDrag(event, { songId: song.id }, song.title);
-                            }}
-                            onDragEnd={finishDrag}
-                            aria-current={location.pathname === `/song/${song.id}` ? "page" : undefined}
+                            to="/setlists"
+                            className="library-sidebar__action"
                             onClick={() => {
                               if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
                             }}
                           >
-                            <strong>{song.title}</strong>
-                            <small>{[song.subtitle, song.artist].filter(Boolean).join(" · ")}</small>
+                            Select a setlist
                           </Link>
-                        </div>
-                      ))}
-                      {!filteredSongs.length && <p>{songs.length ? "No matching songs" : "No songs yet"}</p>}
-                    </div>
-                  </div>
-                )}
-              </section>
-              <section className="library-sidebar__section" data-expanded={listsExpanded}>
-                <button
-                  className="library-sidebar__heading"
-                  type="button"
-                  aria-expanded={listsExpanded}
-                  aria-controls="sidebar-setlist"
-                  onClick={() => {
-                    setListsExpanded(!listsExpanded);
-                    remember("sidebar-setlist", String(!listsExpanded));
-                  }}
-                >
-                  <span title={current?.name}>Setlist: {current?.name ?? "None selected"}</span>{" "}
-                  <span>{listsExpanded ? "▾" : "▸"}</span>
-                </button>
-                {listsExpanded && (
-                  // biome-ignore lint/a11y/noStaticElementInteractions: Adding is available through Add to Set; Alt+arrows reorder entries.
-                  <div
-                    id="sidebar-setlist"
-                    className="library-sidebar__panel"
-                    data-drop-end={dropSlot === current?.songIds.length}
-                    onDragOver={(event) => {
-                      if ((!dragged.current && !event.dataTransfer.types.includes(songDragType)) || !current || busy)
-                        return;
-                      event.preventDefault();
-                      setDropSlot(current.songIds.length);
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      if (current) drop(current.songIds.length, readSongDrag(event));
-                    }}
-                  >
-                    {current ? (
-                      <div className="library-sidebar__links">
-                        {current.songIds.map((id, index) => (
-                          // biome-ignore lint/a11y/noStaticElementInteractions: Alt+arrows reorder entries with the keyboard.
-                          <div
-                            // Rows represent ordered occurrences.
-                            key={`${id}:${index}`}
-                            data-drop-before={dropSlot === index}
-                            data-drop-after={index === current.songIds.length - 1 && dropSlot === index + 1}
-                            onDragOver={(event) => {
-                              if ((!dragged.current && !event.dataTransfer.types.includes(songDragType)) || busy)
-                                return;
-                              event.preventDefault();
-                              event.stopPropagation();
-                              const box = event.currentTarget.getBoundingClientRect();
-                              setDropSlot(index + (event.clientY > box.y + box.height / 2 ? 1 : 0));
-                            }}
-                            onDrop={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              drop(dropSlot ?? index, readSongDrag(event));
-                            }}
-                            className="library-sidebar__song-row"
-                          >
-                            <Link
-                              to={`/song/${id}?setlist=${current.id}&occurrence=${index}`}
-                              draggable={!busy}
-                              onDragStart={(event) => {
-                                dragged.current = { index, listId: current.id };
-                                writeSongDrag(
-                                  event,
-                                  { songId: id, index, listId: current.id },
-                                  songMap.get(id)?.title ?? "Song",
-                                );
-                              }}
-                              onDragEnd={finishDrag}
-                              title="Drag to reorder; Alt+Up/Down moves, Alt+Delete removes this entry"
-                              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+Delete"
-                              onKeyDown={(event) => {
-                                if (event.altKey && event.key === "Delete") {
-                                  event.preventDefault();
-                                  void changeSetlist(undefined, undefined, undefined, index);
-                                }
-                                const delta = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-                                if (event.altKey && delta) {
-                                  event.preventDefault();
-                                  void changeSetlist(undefined, index, index + delta);
-                                }
-                              }}
-                              onClick={() => {
-                                if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
-                              }}
-                            >
-                              <strong>
-                                {index + 1}. {songMap.get(id)?.title ?? "Missing song"}
-                              </strong>
-                              <small>{settingLabel(songMap.get(id), current.songSettings?.[index])}</small>
-                            </Link>
-                          </div>
-                        ))}
-                        {!current.songIds.length && <p>Drag songs here or use + Setlist.</p>}
-                        <div className="library-sidebar__drop-end" data-active={dropSlot === current.songIds.length}>
-                          Drop here to append
-                        </div>
-                        {/* biome-ignore lint/a11y/noStaticElementInteractions: Alt+Delete on an entry provides a keyboard alternative. */}
-                        <div
-                          className="library-sidebar__drop-remove"
-                          data-active={dropSlot === -1}
-                          onDragOver={(event) => {
-                            if ((!dragged.current && !event.dataTransfer.types.includes(songDragType)) || busy) return;
-                            event.preventDefault();
-                            event.stopPropagation();
-                            setDropSlot(-1);
-                          }}
-                          onDrop={(event) => {
-                            event.preventDefault();
-                            event.stopPropagation();
-                            const source = readSongDrag(event);
-                            finishDrag();
-                            if (
-                              source?.listId === current.id &&
-                              source.index !== undefined &&
-                              current.songIds[source.index] === source.songId
-                            )
-                              void changeSetlist(undefined, undefined, undefined, source.index);
-                          }}
-                        >
-                          Drop here to remove
-                        </div>
+                        )}
                       </div>
-                    ) : (
-                      <Link
-                        to="/setlists"
-                        className="library-sidebar__action"
-                        onClick={() => {
-                          if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
-                        }}
-                      >
-                        Select a setlist
-                      </Link>
                     )}
-                  </div>
-                )}
-              </section>
+                  </section>
+                </>
+              )}
             </aside>
             {/* biome-ignore lint/a11y/useSemanticElements: Pointer and keyboard resize handle. */}
             <div

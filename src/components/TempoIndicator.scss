@@ -74,4 +74,11 @@
     }
   }
 }
-:root[data-reading-theme=light] .app-shell .tempo-indicator--badge { background: #d4e6df; color: #256153; .tempo-indicator__label { color: #256153; } }
+:root[data-reading-theme=light] .app-shell .tempo-indicator {
+  .tempo-indicator__label, .tempo-indicator__label span { color: var(--text-primary); }
+}
+:root[data-reading-theme=light] .app-shell .tempo-indicator--badge {
+  background: #d4e6df;
+  color: #256153;
+  .tempo-indicator__label, .tempo-indicator__label span { color: #256153; }
+}
