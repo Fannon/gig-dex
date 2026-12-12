@@ -197,7 +197,10 @@ export const addSong = async (song: Omit<Song, "id" | "lastModified" | "createdA
   return newSong.id;
 };
 
-export const updateSong = async (id: string, updates: Partial<Song>): Promise<void> => {
+export const updateSong = async (
+  id: string,
+  updates: Partial<Song> | ((current: Song) => Partial<Song>),
+): Promise<void> => {
   const db = await initDB();
   const tx = db.transaction("songs", "readwrite");
   void tx.done.catch(() => {});
@@ -206,7 +209,7 @@ export const updateSong = async (id: string, updates: Partial<Song>): Promise<vo
 
   await tx.store.put({
     ...existing,
-    ...updates,
+    ...(typeof updates === "function" ? updates(existing) : updates),
     lastModified: now(),
   });
   await tx.done;
@@ -219,9 +222,9 @@ export const updateSong = async (id: string, updates: Partial<Song>): Promise<vo
  */
 export const updateSongAndEntries = async (
   id: string,
-  updates: Partial<Song>,
+  updates: Partial<Song> | ((current: Song) => Partial<Song>),
   rebase: (setting: SetlistSongSettings, before: Song, after: Song) => SetlistSongSettings | null,
-): Promise<void> => {
+): Promise<Song> => {
   const db = await initDB();
   const tx = db.transaction(["songs", "setlists"], "readwrite");
   void tx.done.catch(() => {});
@@ -230,7 +233,11 @@ export const updateSongAndEntries = async (
   const before = await songs.get(id);
   if (!before) throw new Error("Song not found");
   const currentTime = now();
-  const after: Song = { ...before, ...updates, lastModified: currentTime };
+  const after: Song = {
+    ...before,
+    ...(typeof updates === "function" ? updates(before) : updates),
+    lastModified: currentTime,
+  };
   await songs.put(after);
   for (const list of await setlists.getAll()) {
     if (!list.songIds.includes(id)) continue;
@@ -246,6 +253,7 @@ export const updateSongAndEntries = async (
   }
   await tx.done;
   notifyLibraryMutated();
+  return after;
 };
 
 /** What a deletion removed, so it can be undone. */
@@ -255,10 +263,14 @@ export interface DeletedSong {
   setlists: Setlist[];
 }
 
-export const deleteSong = async (id: string): Promise<DeletedSong | undefined> => {
+export const deleteSong = async (
+  id: string,
+  checkCurrent?: (current: Song | undefined) => void,
+): Promise<DeletedSong | undefined> => {
   const db = await initDB();
   const tx = db.transaction(["songs", "setlists", "tombstones"], "readwrite");
   const song = await tx.objectStore("songs").get(id);
+  checkCurrent?.(song);
   const affected: Setlist[] = [];
   if (song)
     await tx.objectStore("tombstones").put({
@@ -353,26 +365,35 @@ export const addSetlist = async (setlist: Omit<Setlist, "id" | "lastModified" | 
   return newSetlist.id;
 };
 
-export const updateSetlist = async (id: string, updates: Partial<Setlist>): Promise<void> => {
+export const updateSetlist = async (
+  id: string,
+  updates: Partial<Setlist> | ((current: Setlist) => Partial<Setlist>),
+): Promise<Setlist> => {
   const db = await initDB();
   const tx = db.transaction("setlists", "readwrite");
   void tx.done.catch(() => {});
   const existing = await tx.store.get(id);
   if (!existing) throw new Error("Setlist not found");
 
-  await tx.store.put({
+  const updated = {
     ...existing,
-    ...updates,
+    ...(typeof updates === "function" ? updates(existing) : updates),
     lastModified: now(),
-  });
+  };
+  await tx.store.put(updated);
   await tx.done;
   notifyLibraryMutated();
+  return updated;
 };
 
-export const deleteSetlist = async (id: string): Promise<Setlist | undefined> => {
+export const deleteSetlist = async (
+  id: string,
+  checkCurrent?: (current: Setlist | undefined) => void,
+): Promise<Setlist | undefined> => {
   const db = await initDB();
   const tx = db.transaction(["setlists", "tombstones"], "readwrite");
   const list = await tx.objectStore("setlists").get(id);
+  checkCurrent?.(list);
   if (list)
     await tx.objectStore("tombstones").put({
       id,

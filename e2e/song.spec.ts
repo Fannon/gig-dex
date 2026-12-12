@@ -11,7 +11,7 @@ test.describe("Song Page", () => {
     await expect(page.locator(".song-page__artist")).toContainText("by Fixture Band");
     await expect(page.locator(".song-page__key")).toHaveText("G");
     await expect(page.locator(".tempo-indicator__label")).toHaveText("72 BPM | 4/4");
-    await expect(page.locator(".song-page__title-row")).not.toContainText("4/4");
+    await expect(page.locator('.song-page__meta-tag[title="Time signature"]')).toHaveCount(0);
   });
 
   test("should transpose song", async ({ page }) => {
@@ -20,7 +20,6 @@ test.describe("Song Page", () => {
     // Get initial key display
     await expect(page.locator(".song-page__key")).toHaveText("G");
     await expect(page.locator(".tempo-indicator__label")).toHaveText("72 BPM | 4/4");
-    await expect(page.locator(".song-page__title-row")).not.toContainText("4/4");
 
     // Get transpose value
     const transposeValue = page.getByRole("group", { name: "Transpose", exact: true }).locator(".song-view__value");

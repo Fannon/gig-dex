@@ -9,7 +9,13 @@ import { useReadingPreferences } from "../hooks/useReadingPreferences";
 import { useWakeLock } from "../hooks/useWakeLock";
 import { blockPwaUpdate } from "../pwa/lifecycle";
 import { extractMetadata } from "../utils/chordEngine";
-import { entrySetting, occurrenceSettings, songSettingDetails } from "../utils/setlistSettings";
+import { EditConflict } from "../utils/editConflict";
+import {
+  entrySetting,
+  occurrenceSettings,
+  requireSameSetlistEntries,
+  songSettingDetails,
+} from "../utils/setlistSettings";
 import { isValidTempo, tempoMeter, withSongTime } from "../utils/tempo";
 import "./PerformancePage.scss";
 
@@ -158,9 +164,12 @@ export const PerformancePage = () => {
     if (!song || savingMeter) return;
     setSavingMeter(true);
     try {
-      const content = withSongTime(song.content, time);
-      await updateSong(song.id, { time, content });
-      setSongs((previous) => previous.map((entry) => (entry?.id === song.id ? { ...entry, time, content } : entry)));
+      // Apply the meter independently to the latest saved lyrics and the onstage snapshot.
+      const changeMeter = (entry: Song) => ({ time, content: withSongTime(entry.content, time) });
+      await updateSong(song.id, changeMeter);
+      setSongs((previous) =>
+        previous.map((entry) => (entry?.id === song.id ? { ...entry, ...changeMeter(entry) } : entry)),
+      );
     } catch {
       setError("Could not save beat division. Please try again.");
     } finally {
@@ -402,11 +411,21 @@ export const PerformancePage = () => {
           onTransposeChange={
             setlist
               ? (transpose) => {
-                  const settings = occurrenceSettings(setlist);
-                  settings[index] = entrySetting(song, transpose);
-                  void updateSetlist(setlist.id, { songSettings: settings })
-                    .then(() => setSetlist({ ...setlist, songSettings: settings }))
-                    .catch(() => setError("Could not save transpose. Please try again."));
+                  setError("");
+                  void updateSetlist(setlist.id, (latest) => {
+                    requireSameSetlistEntries(setlist, latest);
+                    const settings = occurrenceSettings(latest);
+                    settings[index] = entrySetting(song, transpose);
+                    return { songSettings: settings };
+                  })
+                    .then(setSetlist)
+                    .catch((error) =>
+                      setError(
+                        error instanceof EditConflict
+                          ? "The setlist changed elsewhere. Exit and reopen performance to change its transposition."
+                          : "Could not save transpose. Please try again.",
+                      ),
+                    );
                 }
               : setReadingTranspose
           }

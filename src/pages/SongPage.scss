@@ -571,6 +571,47 @@
 .song-page__reading-actions .song-view__buttons { padding: 1px; }
 .song-page__reading-actions .song-view__btn { min-height: 36px; }
 .song-page__actions { align-items: center; }
+.song-page__title-row .tempo-indicator { align-self: center; }
+.song-page__secondary-actions { display: contents; }
+.song-page__secondary-actions .song-page__secondary-action span,
+.song-page__mobile-actions { display: none; }
+
+@media (max-width: 650px) {
+  .song-page__secondary-actions { display: none; }
+  .song-page__mobile-actions { display: block; position: relative; }
+  .song-page__mobile-actions summary { list-style: none; }
+  .song-page__mobile-actions summary::-webkit-details-marker { display: none; }
+  .song-page__action-panel {
+    padding: .5rem;
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: .65rem;
+    box-shadow: 0 .4rem 1.5rem #0005;
+    .song-page__secondary-action {
+      width: 100%;
+      justify-content: flex-start;
+      gap: .6rem;
+      min-height: 44px;
+      text-decoration: none;
+    }
+    .song-page__secondary-action + .song-page__secondary-action { margin-top: .25rem; }
+    &[popover] {
+      inset: auto .5rem max(.5rem, env(safe-area-inset-bottom)) auto;
+      margin: 0;
+      width: min(18rem, calc(100vw - 1rem));
+      max-height: 80dvh;
+      overflow: auto;
+    }
+    &::backdrop { background: #0003; }
+  }
+  details.song-page__mobile-actions .song-page__action-panel {
+    position: absolute;
+    z-index: 1;
+    inset: calc(100% + .25rem) 0 auto auto;
+    width: max-content;
+  }
+}
 
 .song-page .song-page__reading-actions button[aria-expanded=true] { background: var(--color-primary); color: #fff; }
 :root[data-reading-theme=light] .app-shell .song-page__key { background: var(--light-accent-surface); color: var(--light-accent-text); }

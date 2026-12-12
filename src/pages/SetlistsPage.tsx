@@ -10,7 +10,6 @@ import {
   duplicateSetlist,
   getAllSetlists,
   getAllSongs,
-  getSetlist,
   getSong,
   LIBRARY_CHANGED_EVENT,
   restoreSetlist,
@@ -22,12 +21,16 @@ import {
 import { useUnsavedEdits } from "../hooks/useUnsavedEdits";
 import { displayCalendarDate, isCalendarDate, localCalendarDate } from "../utils/calendarDate";
 import { confirmAction, discardChangesRequest } from "../utils/confirm";
+import { EditConflict, requireUnchanged } from "../utils/editConflict";
 import { createLibrarySearch } from "../utils/librarySearch";
+import { recordFingerprint } from "../utils/recordFingerprint";
 import {
   defaultSongSetting,
   effectiveTranspose,
   entrySetting,
   occurrenceSettings,
+  requireSameSetlistEntries,
+  setlistEntriesVersion,
   settingLabel,
 } from "../utils/setlistSettings";
 import { readSongDrag, songDragType, writeSongDrag } from "../utils/songDrag";
@@ -38,15 +41,16 @@ const SongView = lazy(() => import("../components/SongView").then((module) => ({
 
 type Panel = "content" | "preview";
 type Draft = {
-  id?: string;
   name: string;
   tags: string;
   description: string;
   date: string;
   initialDate?: string;
+  original?: Setlist;
 };
 const emptyDraft: Draft = { name: "", tags: "", description: "", date: "" };
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+const setlistDetails = (list: Setlist) => [list.name, list.date, list.description ?? "", list.tags ?? []];
 
 export const SetlistsPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -75,9 +79,6 @@ export const SetlistsPage = () => {
   useEffect(() => {
     setSearch(routeQuery);
   }, [routeQuery]);
-  useEffect(() => {
-    if (!id && window.matchMedia("(max-width: 800px)").matches) setSidebarOpen(true);
-  }, [id, setSidebarOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,7 +131,7 @@ export const SetlistsPage = () => {
   const selected = setlists.find((list) => list.id === id) ?? (!id ? filtered[0] : undefined);
   const songMap = useMemo(() => new Map(songs.map((song) => [song.id, song])), [songs]);
   const preview = selected ? songMap.get(selected.songIds[songIndex]) : undefined;
-  const originalDraft = draft?.id ? setlists.find((list) => list.id === draft.id) : undefined;
+  const originalDraft = draft?.original;
   const dirtyDraft =
     !!draft &&
     (draft.name !== (originalDraft?.name ?? "") ||
@@ -163,7 +164,6 @@ export const SetlistsPage = () => {
     navigate(`/setlist/${listId}${params.size ? `?${params}` : ""}`);
     setSongIndex(0);
     setPanel("content");
-    if (window.matchMedia("(max-width: 800px)").matches) setSidebarOpen(false);
   };
   // Route navigation (including browser Back) resets occurrence selection.
   // biome-ignore lint/correctness/useExhaustiveDependencies: Route identity resets selection.
@@ -185,8 +185,8 @@ export const SetlistsPage = () => {
     setError("");
     try {
       await action();
-    } catch {
-      setError("Could not save this change. Please try again.");
+    } catch (error) {
+      setError(error instanceof EditConflict ? error.message : "Could not save this change. Please try again.");
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -198,9 +198,12 @@ export const SetlistsPage = () => {
     songSettings = selected ? occurrenceSettings(selected) : [],
   ) => {
     if (!selected) return;
-    await updateSetlist(selected.id, {
-      songIds,
-      songSettings: songIds.map((id, index) => songSettings[index] ?? defaultSongSetting(songMap.get(id))),
+    await updateSetlist(selected.id, (latest) => {
+      requireSameSetlistEntries(selected, latest);
+      return {
+        songIds,
+        songSettings: songIds.map((id, index) => songSettings[index] ?? defaultSongSetting(songMap.get(id))),
+      };
     });
     setSetlists(await getAllSetlists());
     setSongIndex(Math.max(0, Math.min(index, songIds.length - 1)));
@@ -208,11 +211,12 @@ export const SetlistsPage = () => {
   const saveTranspose = (transpose: number) =>
     mutate(async () => {
       if (!selected) return;
-      const latest = await getSetlist(selected.id);
-      if (!latest || latest.songIds[songIndex] !== selected.songIds[songIndex]) throw new Error("Setlist changed");
-      const settings: SetlistSongSettings[] = occurrenceSettings(latest);
-      settings[songIndex] = entrySetting(songMap.get(latest.songIds[songIndex]), transpose);
-      await updateSetlist(selected.id, { songSettings: settings });
+      await updateSetlist(selected.id, (latest) => {
+        requireSameSetlistEntries(selected, latest);
+        const settings: SetlistSongSettings[] = occurrenceSettings(latest);
+        settings[songIndex] = entrySetting(songMap.get(latest.songIds[songIndex]), transpose);
+        return { songSettings: settings };
+      });
       setSetlists(await getAllSetlists());
     });
   const saveDraft = () =>
@@ -232,9 +236,21 @@ export const SetlistsPage = () => {
         description: draft.description.trim(),
         date: draft.date || undefined,
       };
-      let listId = draft.id;
-      if (listId) await updateSetlist(listId, data);
-      else listId = await addSetlist({ ...data, songIds: [] });
+      const original = draft.original;
+      let listId: string;
+      if (original) {
+        listId = original.id;
+        await updateSetlist(listId, (latest) => {
+          requireUnchanged(
+            setlistDetails(original),
+            setlistDetails(latest),
+            "Setlist details changed elsewhere. Your draft is still here. Copy your edits before closing and reopening it.",
+          );
+          return data;
+        });
+      } else {
+        listId = await addSetlist({ ...data, songIds: [] });
+      }
       setSetlists(await getAllSetlists());
       allowLeave();
       setDraft(null);
@@ -255,10 +271,17 @@ export const SetlistsPage = () => {
       setTag("");
       select(listId, false);
     });
-  const remove = () => {
-    if (!selected) return;
+  const remove = (original: Setlist) => {
     void mutate(async () => {
-      const deleted = await deleteSetlist(selected.id);
+      const deleted = await deleteSetlist(original.id, (latest) =>
+        requireUnchanged(
+          recordFingerprint(original),
+          recordFingerprint(latest),
+          "This setlist changed elsewhere. Close and reopen the editor to review it before deleting.",
+        ),
+      );
+      allowLeave();
+      setDraft(null);
       if (deleted)
         showToast({
           message: `Deleted “${deleted.name}”. Your songs stay in the library.`,
@@ -302,12 +325,11 @@ export const SetlistsPage = () => {
     const source = readSongDrag(event);
     if (!selected || !source) return;
     void mutate(async () => {
-      const latest = await getSetlist(selected.id);
-      if (!latest) throw new Error("Setlist no longer exists");
-      const ids = [...latest.songIds];
-      const settings = occurrenceSettings(latest);
+      const ids = [...selected.songIds];
+      const settings = occurrenceSettings(selected);
       let next = songIndex;
-      if (source.listId === latest.id && source.index !== undefined) {
+      if (source.listId === selected.id && source.index !== undefined) {
+        if (source.entriesVersion) requireSameSetlistEntries(source.entriesVersion, selected);
         if (ids[source.index] !== source.songId) throw new Error("Setlist order changed during drag");
         const to = Math.min(slot > source.index ? slot - 1 : slot, ids.length - 1);
         if (to === source.index) return;
@@ -486,7 +508,7 @@ export const SetlistsPage = () => {
                 disabled={busy}
                 onClick={() =>
                   setDraft({
-                    id: selected.id,
+                    original: selected,
                     name: selected.name,
                     tags: selected.tags?.join(", ") ?? "",
                     description: selected.description ?? "",
@@ -603,7 +625,11 @@ export const SetlistsPage = () => {
                         draggable={!busy}
                         title="Drag to reorder"
                         onDragStart={(event) =>
-                          writeSongDrag(event, { songId, listId: selected.id, index }, song?.title ?? "Song")
+                          writeSongDrag(
+                            event,
+                            { songId, listId: selected.id, index, entriesVersion: setlistEntriesVersion(selected) },
+                            song?.title ?? "Song",
+                          )
                         }
                         onDragEnd={() => setDropSlot(null)}
                         onDragOver={(event) => {
@@ -682,13 +708,13 @@ export const SetlistsPage = () => {
                       if (source?.listId !== selected.id || source.index === undefined) return;
                       const removedIndex = source.index;
                       void mutate(async () => {
-                        const latest = await getSetlist(selected.id);
-                        if (!latest || latest.songIds[removedIndex] !== source.songId)
+                        if (source.entriesVersion) requireSameSetlistEntries(source.entriesVersion, selected);
+                        if (selected.songIds[removedIndex] !== source.songId)
                           throw new Error("Setlist order changed during drag");
                         await saveSongs(
-                          latest.songIds.filter((_, i) => i !== source.index),
+                          selected.songIds.filter((_, i) => i !== removedIndex),
                           songIndex > removedIndex ? songIndex - 1 : songIndex,
-                          occurrenceSettings(latest).filter((_, i) => i !== source.index),
+                          occurrenceSettings(selected).filter((_, i) => i !== removedIndex),
                         );
                       });
                     }}
@@ -761,7 +787,7 @@ export const SetlistsPage = () => {
         </section>
       </main>
       {draft && (
-        <WorkspaceDialog title={draft.id ? "Edit setlist" : "New setlist"} onClose={() => void closeDraft()}>
+        <WorkspaceDialog title={draft.original ? "Edit setlist" : "New setlist"} onClose={() => void closeDraft()}>
           {error && <p role="alert">{error}</p>}
           <form
             onSubmit={(event) => {
@@ -815,16 +841,12 @@ export const SetlistsPage = () => {
               />
             </label>
             <div className="setlists-page__modal-actions">
-              {draft.id && (
+              {draft.original && (
                 <button
                   type="button"
                   className="setlists-page__btn setlists-page__btn--danger setlists-page__modal-delete"
                   disabled={busy}
-                  onClick={() => {
-                    allowLeave();
-                    setDraft(null);
-                    remove();
-                  }}
+                  onClick={() => draft.original && remove(draft.original)}
                 >
                   <ActionIcon name="delete" />
                   Delete setlist
@@ -834,7 +856,7 @@ export const SetlistsPage = () => {
                 Cancel
               </button>
               <button type="submit" className="primary" disabled={busy || !draft.name.trim()}>
-                {draft.id ? "Save changes" : "Create"}
+                {draft.original ? "Save changes" : "Create"}
               </button>
             </div>
           </form>
@@ -867,7 +889,16 @@ export const SetlistsPage = () => {
                   className="primary"
                   disabled={busy}
                   aria-label={`Add ${song.title}`}
-                  onClick={() => void mutate(() => saveSongs([...(selected?.songIds ?? []), song.id]))}
+                  onClick={() =>
+                    void mutate(async () => {
+                      if (!selected) return;
+                      await updateSetlist(selected.id, (latest) => ({
+                        songIds: [...latest.songIds, song.id],
+                        songSettings: [...occurrenceSettings(latest), defaultSongSetting(song)],
+                      }));
+                      setSetlists(await getAllSetlists());
+                    })
+                  }
                 >
                   Add{selected?.songIds.includes(song.id) ? " again" : ""}
                 </button>

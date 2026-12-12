@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getSetlist, LIBRARY_CHANGED_EVENT, type Setlist, type Song, updateSetlist } from "../db";
-import { entrySetting, occurrenceSettings } from "../utils/setlistSettings";
+import { EditConflict } from "../utils/editConflict";
+import { entrySetting, occurrenceSettings, requireSameSetlistEntries } from "../utils/setlistSettings";
 
 export function useSetlistOccurrence(listId: string | null, songId: string | undefined, index: number) {
   const [list, setList] = useState<Setlist>();
@@ -32,14 +33,15 @@ export function useSetlistOccurrence(listId: string | null, songId: string | und
     setSaving(true);
     setError("");
     try {
-      const latest = await getSetlist(list.id);
-      if (!latest || latest.songIds[index] !== songId) throw new Error("Setlist changed");
-      const settings = occurrenceSettings(latest);
-      settings[index] = entrySetting(song, value);
-      await updateSetlist(list.id, { songSettings: settings });
-      setList({ ...latest, songSettings: settings });
-    } catch {
-      setError("Could not save setlist transpose. Please try again.");
+      const updated = await updateSetlist(list.id, (latest) => {
+        requireSameSetlistEntries(list, latest);
+        const settings = occurrenceSettings(latest);
+        settings[index] = entrySetting(song, value);
+        return { songSettings: settings };
+      });
+      setList(updated);
+    } catch (error) {
+      setError(error instanceof EditConflict ? error.message : "Could not save setlist transpose. Please try again.");
     } finally {
       setSaving(false);
     }
