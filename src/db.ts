@@ -197,7 +197,10 @@ export const addSong = async (song: Omit<Song, "id" | "lastModified" | "createdA
   return newSong.id;
 };
 
-export const updateSong = async (id: string, updates: Partial<Song>): Promise<void> => {
+export const updateSong = async (
+  id: string,
+  updates: Partial<Song> | ((current: Song) => Partial<Song>),
+): Promise<void> => {
   const db = await initDB();
   const tx = db.transaction("songs", "readwrite");
   void tx.done.catch(() => {});
@@ -206,7 +209,7 @@ export const updateSong = async (id: string, updates: Partial<Song>): Promise<vo
 
   await tx.store.put({
     ...existing,
-    ...updates,
+    ...(typeof updates === "function" ? updates(existing) : updates),
     lastModified: now(),
   });
   await tx.done;

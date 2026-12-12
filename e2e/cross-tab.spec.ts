@@ -86,7 +86,11 @@ test("other tabs refresh the sidebar while preserving dirty song drafts and the 
   await answerConfirm(editor, "Discard changes");
   await expect(editor.locator(".song-page__title")).toHaveText("Saved in another tab");
   await editor.getByRole("link", { name: "Perform", exact: true }).click();
-  await expect(editor.getByRole("heading", { name: "Saved in another tab", exact: true })).toBeVisible();
+  // The song page has the same heading while the performance route is still loading.
+  const performanceTitle = editor
+    .getByRole("toolbar", { name: "Performance controls" })
+    .getByRole("heading", { name: "Saved in another tab", exact: true });
+  await expect(performanceTitle).toBeVisible();
   await editor.evaluate(() => {
     Reflect.set(window, "performanceRefreshes", 0);
     window.addEventListener("gig-dex-library-changed", () => {
@@ -95,10 +99,33 @@ test("other tabs refresh the sidebar while preserving dirty song drafts and the 
   });
   await renameSong(page, "Next rehearsal");
   await expect.poll(() => editor.evaluate(() => Reflect.get(window, "performanceRefreshes"))).toBeGreaterThan(0);
-  await expect(editor.getByRole("heading", { name: "Saved in another tab", exact: true })).toBeVisible();
+  await expect(performanceTitle).toBeVisible();
   await expect(editor.locator(".song-view__content")).toContainText("Synthetic original line");
   await editor.getByRole("link", { name: "← Exit", exact: true }).click();
   await expect(editor.locator("#sidebar-songs").getByRole("link", { name: /Next rehearsal/ })).toBeVisible();
+});
+
+test("changing beat division onstage preserves lyrics saved in another tab", async ({ page, context }) => {
+  await createSong(page, "Meter rehearsal");
+  const stage = await context.newPage();
+  await stage.goto(page.url());
+  await stage.getByRole("link", { name: "Perform", exact: true }).click();
+  await expect(stage.getByRole("toolbar", { name: "Performance controls" })).toBeVisible();
+  await expect(stage.locator(".song-view__content")).toContainText("Synthetic original line");
+
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator("textarea").fill("D\nSynthetic revised line");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator(".song-view__content")).toContainText("Synthetic revised line");
+
+  await stage.getByRole("button", { name: "Performance options" }).click();
+  await stage.getByLabel("Beat division").selectOption("6/8");
+  await expect(stage.getByLabel("Beat division")).toHaveValue("6/8");
+  await expect(stage.locator(".song-view__content")).toContainText("Synthetic original line");
+  await page.reload();
+  await expect(page.locator(".song-view__content")).toContainText("Synthetic revised line");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByLabel("Time", { exact: true })).toHaveValue("6/8");
 });
 
 test("Dropbox checks wait across tabs and closing the active tab releases the next check", async ({

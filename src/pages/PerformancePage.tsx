@@ -158,9 +158,12 @@ export const PerformancePage = () => {
     if (!song || savingMeter) return;
     setSavingMeter(true);
     try {
-      const content = withSongTime(song.content, time);
-      await updateSong(song.id, { time, content });
-      setSongs((previous) => previous.map((entry) => (entry?.id === song.id ? { ...entry, time, content } : entry)));
+      // Apply the meter independently to the latest saved lyrics and the onstage snapshot.
+      const changeMeter = (entry: Song) => ({ time, content: withSongTime(entry.content, time) });
+      await updateSong(song.id, changeMeter);
+      setSongs((previous) =>
+        previous.map((entry) => (entry?.id === song.id ? { ...entry, ...changeMeter(entry) } : entry)),
+      );
     } catch {
       setError("Could not save beat division. Please try again.");
     } finally {
