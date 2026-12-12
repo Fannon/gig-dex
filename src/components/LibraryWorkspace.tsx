@@ -38,6 +38,7 @@ const remember = (key: string, value: string) => {
 };
 
 const searchShortcut = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl+K";
+const isOverlaySidebar = () => window.matchMedia("(max-width: 800px)").matches;
 
 export interface LibraryWorkspaceContext {
   songs: Song[];
@@ -82,9 +83,7 @@ export function LibraryWorkspace() {
   const [syncProgress, setSyncProgress] = useState("");
   const [syncConfigured, setSyncConfigured] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(
-    () => readPreference("sidebar-open", window.matchMedia("(max-width: 800px)").matches ? "false" : "true") === "true",
-  );
+  const [open, setOpen] = useState(() => !isOverlaySidebar() && readPreference("sidebar-open", "true") === "true");
   const [sidebarHost, setSidebarHost] = useState<HTMLDivElement | null>(null);
   const [songsExpanded, setSongsExpanded] = useState(() => readPreference("sidebar-songs", "true") === "true");
   const [listsExpanded, setListsExpanded] = useState(() => readPreference("sidebar-setlist", "true") === "true");
@@ -102,6 +101,10 @@ export function LibraryWorkspace() {
   const setlistsPage = /^\/setlists?(?:\/|$)/.test(location.pathname);
   const sidebarAvailable = !performance;
   const sidebarVisible = open && sidebarAvailable;
+  // On phones the sidebar covers the destination. Only the setlist picker needs it on arrival.
+  useEffect(() => {
+    if (isOverlaySidebar()) setOpen(/^\/setlists\/?$/.test(location.pathname));
+  }, [location]);
   const refresh = useCallback(() => {
     const sequence = ++refreshSequence.current;
     void Promise.all([getAllSongs(), getAllSetlists()])
@@ -207,6 +210,24 @@ export function LibraryWorkspace() {
     } else dialog.current?.close();
   }, [searchOpen]);
   const current = lists.find((list) => list.id === chosen);
+  const songParams = new URLSearchParams(location.search);
+  const occurrence = Number(songParams.get("occurrence") ?? 0);
+  const activeOccurrence =
+    current && songParams.get("setlist") === current.id && location.pathname === `/song/${current.songIds[occurrence]}`
+      ? occurrence
+      : undefined;
+  const setlistPanel = useRef<HTMLDivElement>(null);
+  const setlistHeading = useRef<HTMLButtonElement>(null);
+  const focusAfterEdit = useRef<{ source: HTMLAnchorElement; index: number } | null>(null);
+  useEffect(() => {
+    const target = focusAfterEdit.current;
+    if (busy || !target) return;
+    focusAfterEdit.current = null;
+    if (document.activeElement !== target.source && document.activeElement !== document.body) return;
+    const links = setlistPanel.current?.querySelectorAll("a");
+    if (links?.length) links[Math.min(target.index, links.length - 1)].focus();
+    else setlistHeading.current?.focus();
+  }, [busy]);
   const selectCurrentSetlist = useCallback((id: string) => {
     setChosen(id);
     remember("sidebar-current-setlist", id);
@@ -214,6 +235,7 @@ export function LibraryWorkspace() {
   const changeSetlist = async (songId?: string, from?: number, to?: number, remove?: number) => {
     if (!current || busy) return;
     setBusy(true);
+    setError("");
     try {
       const latest = await getSetlist(current.id);
       if (!latest) throw new Error("Setlist no longer exists");
@@ -240,11 +262,11 @@ export function LibraryWorkspace() {
         ids.splice(to, 0, id);
         const [setting] = settings.splice(from, 1);
         settings.splice(to, 0, setting);
-      }
+      } else return;
       await updateSetlist(current.id, { songIds: ids, songSettings: settings });
       const params = new URLSearchParams(location.search);
-      if (params.get("setlist") === current.id && params.has("occurrence")) {
-        let index = Number(params.get("occurrence"));
+      if (activeOccurrence !== undefined) {
+        let index = activeOccurrence;
         if (remove === index) {
           params.delete("setlist");
           params.delete("occurrence");
@@ -262,6 +284,7 @@ export function LibraryWorkspace() {
       }
       setLists(await getAllSetlists());
     } catch {
+      focusAfterEdit.current = null;
       setError("Could not update the setlist. Please try again.");
     } finally {
       setBusy(false);
@@ -360,10 +383,6 @@ export function LibraryWorkspace() {
         ]
       : [];
   }, [query, songs, lists, songSetCounts]);
-  const go = (url: string) => {
-    navigate(url);
-    if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
-  };
   return (
     <>
       {!performance && (
@@ -377,7 +396,7 @@ export function LibraryWorkspace() {
               onClick={() => {
                 const value = !open;
                 setOpen(value);
-                remember("sidebar-open", String(value));
+                if (!isOverlaySidebar()) remember("sidebar-open", String(value));
               }}
             >
               ☰
@@ -387,23 +406,14 @@ export function LibraryWorkspace() {
             Gig-Dex
           </Link>
           <nav aria-label="Main navigation">
-            <NavLink
-              to="/"
-              end
-              className={songsPage ? "active" : undefined}
-              aria-current={songsPage ? "page" : undefined}
-            >
+            <Link to="/" aria-current={songsPage ? "page" : undefined}>
               <ActionIcon name="songs" />
               Songs
-            </NavLink>
-            <NavLink
-              to="/setlists"
-              className={setlistsPage ? "active" : undefined}
-              aria-current={setlistsPage ? "page" : undefined}
-            >
+            </Link>
+            <Link to="/setlists" aria-current={setlistsPage ? "page" : undefined}>
               <ActionIcon name="setlists" />
               Setlists
-            </NavLink>
+            </Link>
             <NavLink to={pwaIssue ? "/settings?section=offline" : "/settings"}>
               <ActionIcon name="settings" />
               Settings
@@ -543,10 +553,11 @@ export function LibraryWorkspace() {
                                   writeSongDrag(event, { songId: song.id }, song.title);
                                 }}
                                 onDragEnd={finishDrag}
-                                aria-current={location.pathname === `/song/${song.id}` ? "page" : undefined}
-                                onClick={() => {
-                                  if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
-                                }}
+                                aria-current={
+                                  activeOccurrence === undefined && location.pathname === `/song/${song.id}`
+                                    ? "page"
+                                    : undefined
+                                }
                               >
                                 <strong>{song.title}</strong>
                                 <small>{[song.subtitle, song.artist].filter(Boolean).join(" · ")}</small>
@@ -564,6 +575,7 @@ export function LibraryWorkspace() {
                       type="button"
                       aria-expanded={listsExpanded}
                       aria-controls="sidebar-setlist"
+                      ref={setlistHeading}
                       onClick={() => {
                         setListsExpanded(!listsExpanded);
                         remember("sidebar-setlist", String(!listsExpanded));
@@ -576,6 +588,7 @@ export function LibraryWorkspace() {
                       // biome-ignore lint/a11y/noStaticElementInteractions: Adding is available through Add to Set; Alt+arrows reorder entries.
                       <div
                         id="sidebar-setlist"
+                        ref={setlistPanel}
                         className="library-sidebar__panel"
                         data-drop-end={dropSlot === current?.songIds.length}
                         onDragOver={(event) => {
@@ -619,6 +632,7 @@ export function LibraryWorkspace() {
                               >
                                 <Link
                                   to={`/song/${id}?setlist=${current.id}&occurrence=${index}`}
+                                  aria-current={activeOccurrence === index ? "page" : undefined}
                                   draggable={!busy}
                                   onDragStart={(event) => {
                                     dragged.current = { index, listId: current.id };
@@ -632,18 +646,15 @@ export function LibraryWorkspace() {
                                   title="Drag to reorder; Alt+Up/Down moves, Alt+Delete removes this entry"
                                   aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+Delete"
                                   onKeyDown={(event) => {
-                                    if (event.altKey && event.key === "Delete") {
-                                      event.preventDefault();
-                                      void changeSetlist(undefined, undefined, undefined, index);
-                                    }
+                                    if (!event.altKey) return;
                                     const delta = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-                                    if (event.altKey && delta) {
-                                      event.preventDefault();
-                                      void changeSetlist(undefined, index, index + delta);
-                                    }
-                                  }}
-                                  onClick={() => {
-                                    if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
+                                    if (!delta && event.key !== "Delete") return;
+                                    event.preventDefault();
+                                    const next = index + delta;
+                                    if (busy || next < 0 || next >= current.songIds.length) return;
+                                    focusAfterEdit.current = { source: event.currentTarget, index: next };
+                                    if (delta) void changeSetlist(undefined, index, next);
+                                    else void changeSetlist(undefined, undefined, undefined, index);
                                   }}
                                 >
                                   <strong>
@@ -688,13 +699,7 @@ export function LibraryWorkspace() {
                             </div>
                           </div>
                         ) : (
-                          <Link
-                            to="/setlists"
-                            className="library-sidebar__action"
-                            onClick={() => {
-                              if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
-                            }}
-                          >
+                          <Link to="/setlists" className="library-sidebar__action">
                             Select a setlist
                           </Link>
                         )}
@@ -801,7 +806,7 @@ export function LibraryWorkspace() {
             }
             if (event.key === "Enter" && results[0]) {
               setSearchOpen(false);
-              go(results[0].url);
+              navigate(results[0].url);
             }
           }}
         />
@@ -823,10 +828,7 @@ export function LibraryWorkspace() {
                     ?.querySelectorAll<HTMLAnchorElement>(".workspace-search__results a")
                     [Math.min(next, results.length - 1)]?.focus();
               }}
-              onClick={() => {
-                setSearchOpen(false);
-                if (window.matchMedia("(max-width: 800px)").matches) setOpen(false);
-              }}
+              onClick={() => setSearchOpen(false)}
             >
               <span className="workspace-search__type" data-type={result.type}>
                 {result.type}

@@ -23,6 +23,34 @@ async function seed(page: Page) {
 }
 const screenshots = () => mkdir("reports/workspace", { recursive: true });
 
+test("phone navigation uncovers the destination and keeps the desktop sidebar preference", async ({ page }) => {
+  const { list } = await seed(page);
+  const toggle = page.getByRole("button", { name: "Toggle sidebar" });
+  const sidebar = page.getByRole("complementary", { name: "Library sidebar" });
+  const navigation = page.getByRole("navigation", { name: "Main navigation" });
+  await toggle.click();
+  await expect(sidebar).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await toggle.click();
+  await sidebar.getByRole("link", { name: "Add song" }).click();
+  await expect(navigation.getByRole("link", { name: "Songs" })).toHaveAttribute("aria-current", "page");
+  await expect(sidebar).toBeHidden();
+  await page.getByLabel("Title", { exact: true }).click();
+  await navigation.getByRole("link", { name: "Setlists" }).click();
+  await sidebar.getByRole("button", { name: /Lantern Gig/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/setlist/${list}$`));
+  await expect(navigation.getByRole("link", { name: "Setlists" })).toHaveAttribute("aria-current", "page");
+  await expect(sidebar).toBeHidden();
+  await toggle.click();
+  await navigation.getByRole("link", { name: "Settings" }).click();
+  await expect(sidebar).toBeHidden();
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
 test("shared header, collapsible sidebar and global keyboard search", async ({ page }) => {
   const { song, list } = await seed(page);
   await page.goto(`./song/${song}`);
@@ -78,9 +106,11 @@ test("shared header, collapsible sidebar and global keyboard search", async ({ p
   // Clicking a song or setlist occurrence from Settings navigates back to Song mode with it selected.
   await sidebar.locator("#sidebar-setlist .library-sidebar__links a").nth(1).click();
   await expect(page).toHaveURL(new RegExp(`/song/${song}\\?setlist=${list}&occurrence=1$`));
+  await expect(sidebar.locator('a[aria-current="page"]')).toContainText("2. Lantern");
   await mainNavigation.getByRole("link", { name: "Settings", exact: true }).click();
   await sidebar.locator("#sidebar-songs .library-sidebar__links a").first().click();
   await expect(page).toHaveURL(new RegExp(`/song/${song}$`));
+  await expect(sidebar.locator('a[aria-current="page"]')).toHaveAttribute("href", new RegExp(`/song/${song}$`));
 });
 
 test("transpose persists per repeated occurrence, follows reorder and performance", async ({ page }) => {
@@ -140,7 +170,8 @@ test("sidebar adds and reorders songs, and opens occurrence settings in Songs mo
   await page.keyboard.press("Alt+ArrowDown");
   await expect(sidebar.locator("#sidebar-setlist .library-sidebar__links a").nth(1)).toContainText("T+1");
   await expect(page).toHaveURL(/occurrence=1$/);
-  await sidebar.locator("#sidebar-setlist .library-sidebar__links a").nth(1).click();
+  await expect(sidebar.locator('a[aria-current="page"]')).toBeFocused();
+  await expect(sidebar.locator('a[aria-current="page"]')).toContainText("2. Lantern");
   await expect(page.getByRole("group", { name: "Transpose", exact: true })).toContainText("+1");
   await page.reload();
   await expect(page.getByRole("group", { name: "Transpose", exact: true })).toContainText("+1");
@@ -293,14 +324,16 @@ test("sidebar drag adds, reorders repeated occurrences and removes only the chos
   await page.keyboard.press("Alt+Delete");
   await expect(rows).toHaveCount(2);
   await expect(page).toHaveURL(/occurrence=1$/);
+  await expect(rows.nth(0).getByRole("link")).toBeFocused();
   await expect(rows.nth(1)).toContainText("T+1");
   await rows.nth(1).getByRole("link").focus();
   await page.keyboard.press("Alt+Delete");
   await expect(page).toHaveURL(new RegExp(`/song/${song}$`));
   await expect(rows).toHaveCount(1);
-  await rows.nth(0).getByRole("link").focus();
+  await expect(rows.nth(0).getByRole("link")).toBeFocused();
   await page.keyboard.press("Alt+Delete");
   await expect(rows).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Setlist: Lantern Gig/ })).toBeFocused();
   await expect(page.locator("#sidebar-songs .library-sidebar__links a")).toHaveCount(1);
   await page
     .locator("#sidebar-songs .library-sidebar__links a")

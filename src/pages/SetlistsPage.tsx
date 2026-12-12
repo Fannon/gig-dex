@@ -75,9 +75,6 @@ export const SetlistsPage = () => {
   useEffect(() => {
     setSearch(routeQuery);
   }, [routeQuery]);
-  useEffect(() => {
-    if (!id && window.matchMedia("(max-width: 800px)").matches) setSidebarOpen(true);
-  }, [id, setSidebarOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -163,7 +160,6 @@ export const SetlistsPage = () => {
     navigate(`/setlist/${listId}${params.size ? `?${params}` : ""}`);
     setSongIndex(0);
     setPanel("content");
-    if (window.matchMedia("(max-width: 800px)").matches) setSidebarOpen(false);
   };
   // Route navigation (including browser Back) resets occurrence selection.
   // biome-ignore lint/correctness/useExhaustiveDependencies: Route identity resets selection.
