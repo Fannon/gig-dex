@@ -1,6 +1,8 @@
 import type { Setlist, SetlistSongSettings, Song } from "../db";
 import { standardToGermanChord } from "./chordNotation";
+import { requireUnchanged } from "./editConflict";
 import { savedReadingPreferences } from "./readingPreferences";
+import { stableStringify } from "./recordFingerprint";
 import { tempoMeter } from "./tempo";
 
 const NATURAL_PITCHES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -73,6 +75,16 @@ export function rebaseSetting(
 
 export const occurrenceSettings = (list: Setlist): SetlistSongSettings[] =>
   list.songIds.map((_, index) => list.songSettings?.[index] ?? { transpose: 0 });
+
+export const setlistEntriesVersion = (list: Setlist) => stableStringify([list.songIds, occurrenceSettings(list)]);
+
+export function requireSameSetlistEntries(before: Setlist | string, current: Setlist) {
+  requireUnchanged(
+    typeof before === "string" ? before : setlistEntriesVersion(before),
+    setlistEntriesVersion(current),
+    "The setlist songs changed elsewhere. Review the current order before trying again.",
+  );
+}
 
 export function transposeKey(key: string | undefined, transpose: number): string {
   if (!key) return "Unknown key";

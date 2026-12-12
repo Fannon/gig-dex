@@ -464,9 +464,19 @@ test("Add to setlist creates one dated setlist when none is selected and then ap
   await page.screenshot({ path: "reports/workspace/add-to-set.png" });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Toggle sidebar" }).click();
+  const more = page.getByRole("button", { name: "More song actions" });
+  await expect(action).toBeHidden();
+  await more.click();
   await expect(action).toBeVisible();
+  await expect(page.getByRole("link", { name: "Print", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.screenshot({ path: "reports/workspace/add-to-set-phone.png" });
+  await page.keyboard.press("Escape");
+  await expect(action).toBeHidden();
+  await more.click();
+  await action.click();
+  await expect(action).toBeHidden();
+  await expect(page.locator(".song-page__set-message")).toHaveText("Added to Lantern Gig");
 });
 
 test("centered search keeps larger text and outside dismissal", async ({ page }) => {

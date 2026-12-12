@@ -305,6 +305,12 @@ test("mobile song controls stay compact and selected colors remain clear in ever
     await expect(page.getByLabel("Notation", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Minimum font", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Song display options" })).toBeHidden();
+    const header = page.locator(".song-page__actions");
+    const [transpose, perform] = await Promise.all([
+      header.getByRole("group", { name: "Transpose" }).boundingBox(),
+      header.getByRole("link", { name: "Perform", exact: true }).boundingBox(),
+    ]);
+    expect(perform?.y).toBeCloseTo(transpose?.y ?? 0, -1);
     await page.screenshot({ path: `reports/final-review/song-${theme}-phone-collapsed.png` });
     await page.getByRole("button", { name: "Display options", exact: true }).click();
     const controls = await page.locator(".song-view__controls").boundingBox();

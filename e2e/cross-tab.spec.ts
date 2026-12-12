@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { answerConfirm } from "./fixtures";
+import { answerConfirm, seedLibrary } from "./fixtures";
 
 async function createSong(page: Page, title: string) {
   await page.goto("./song/new");
@@ -126,6 +126,74 @@ test("changing beat division onstage preserves lyrics saved in another tab", asy
   await expect(page.locator(".song-view__content")).toContainText("Synthetic revised line");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Time", { exact: true })).toHaveValue("6/8");
+});
+
+test("a stale song draft stays open when another tab saves first", async ({ page, context }) => {
+  await createSong(page, "Original rehearsal");
+  const editor = await context.newPage();
+  await editor.goto(page.url());
+  await editor.getByRole("button", { name: "Edit", exact: true }).click();
+  await editor.getByLabel("Title", { exact: true }).fill("Unsaved draft");
+  await renameSong(page, "Newer saved title");
+
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor.getByRole("alert")).toContainText("This song changed elsewhere");
+  await expect(editor.getByLabel("Title", { exact: true })).toHaveValue("Unsaved draft");
+  await editor.getByRole("button", { name: "Delete song", exact: true }).click();
+  await expect(editor.getByRole("alert")).toContainText("This song changed elsewhere");
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
+  await answerConfirm(editor, "Discard changes");
+  await expect(editor.locator(".song-page__title")).toHaveText("Newer saved title");
+});
+
+test("setlist metadata can save over entry changes and rejects a stale metadata draft", async ({ page, context }) => {
+  const { setlistId } = await seedLibrary(page);
+  await page.goto(`./setlist/${setlistId}`);
+  const editor = await context.newPage();
+  await editor.goto(page.url());
+  const openDraft = (tab: Page) => tab.getByRole("button", { name: "Edit", exact: true }).click();
+  const draft = editor.getByRole("dialog", { name: "Edit setlist" });
+
+  await openDraft(editor);
+  await draft.getByLabel("Name", { exact: true }).fill("Updated gig");
+  await page.getByRole("button", { name: "Move song 1 down" }).click();
+  await expect(page.locator(".setlists-page__song").first()).toContainText("Mountain Road");
+  await draft.getByRole("button", { name: "Save changes" }).click();
+  await expect(editor.getByRole("heading", { name: "Updated gig", level: 1, exact: true })).toBeVisible();
+  await expect(editor.locator(".setlists-page__song").first()).toContainText("Mountain Road");
+
+  await openDraft(editor);
+  await draft.getByLabel("Name", { exact: true }).fill("Unsaved gig");
+  await expect(page.getByRole("heading", { name: "Updated gig", level: 1, exact: true })).toBeVisible();
+  await openDraft(page);
+  await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Newer saved gig");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { name: "Newer saved gig", level: 1, exact: true })).toBeVisible();
+
+  await draft.getByRole("button", { name: "Save changes" }).click();
+  await expect(draft.getByRole("alert")).toContainText("Setlist details changed elsewhere");
+  await expect(draft.getByLabel("Name", { exact: true })).toHaveValue("Unsaved gig");
+  await draft.getByRole("button", { name: "Delete setlist", exact: true }).click();
+  await expect(draft.getByRole("alert")).toContainText("This setlist changed elsewhere");
+});
+
+test("onstage transpose cannot overwrite a setlist reordered in another tab", async ({ page, context }) => {
+  const { setlistId } = await seedLibrary(page);
+  await page.goto(`./setlist/${setlistId}`);
+  const stage = await context.newPage();
+  await stage.goto(`./perform/setlist/${setlistId}`);
+  await expect(stage.getByRole("heading", { name: "Harbor Lights" })).toBeVisible();
+  await page.getByRole("button", { name: "Move song 1 down" }).click();
+  await expect(page.locator(".setlists-page__song").first()).toContainText("Mountain Road");
+
+  await stage.getByRole("button", { name: "Performance options" }).click();
+  await stage.getByRole("button", { name: "Song controls" }).click();
+  await stage.getByRole("button", { name: "+1", exact: true }).click();
+  await expect(stage.getByRole("alert")).toContainText("The setlist changed elsewhere");
+  await expect(stage.getByRole("heading", { name: "Harbor Lights" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".setlists-page__song").first()).toContainText("Mountain Road");
+  await expect(page.locator(".setlists-page__song").filter({ hasText: "T+1" })).toHaveCount(0);
 });
 
 test("Dropbox checks wait across tabs and closing the active tab releases the next check", async ({

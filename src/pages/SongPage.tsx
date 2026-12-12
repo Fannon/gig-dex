@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ActionIcon } from "../components/ActionIcon";
 import type { LibraryWorkspaceContext } from "../components/LibraryWorkspace";
+import { SongActions } from "../components/SongActions";
 import { SongView } from "../components/SongView";
 import { TempoIndicator } from "../components/TempoIndicator";
 import {
@@ -30,13 +31,16 @@ import {
   stripMetadata,
 } from "../utils/chordEngine";
 import { confirmAction, discardChangesRequest } from "../utils/confirm";
+import { EditConflict, requireUnchanged } from "../utils/editConflict";
 import { keyChoices, shiftedKeyName, transposeChordProText } from "../utils/keyChange";
 import { tagSearchQuery } from "../utils/librarySearch";
+import { recordFingerprint } from "../utils/recordFingerprint";
 import {
   defaultSongSetting,
   effectiveTranspose,
   occurrenceSettings,
   rebaseSetting,
+  requireSameSetlistEntries,
   songKey,
   songSettingDetails,
   wrapTranspose,
@@ -78,10 +82,10 @@ export const SongPage = () => {
       if (!savedSong) throw new Error("Song no longer exists");
       const current = currentSetlistId ? await getSetlist(currentSetlistId) : undefined;
       if (current) {
-        await updateSetlist(current.id, {
-          songIds: [...current.songIds, id],
-          songSettings: [...occurrenceSettings(current), defaultSongSetting(savedSong)],
-        });
+        await updateSetlist(current.id, (latest) => ({
+          songIds: [...latest.songIds, id],
+          songSettings: [...occurrenceSettings(latest), defaultSongSetting(savedSong)],
+        }));
         setSetMessage(`Added to ${current.name}`);
       } else {
         const date = localCalendarDate();
@@ -123,6 +127,13 @@ export const SongPage = () => {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const songBaseline = useRef<string | undefined>(undefined);
+  const checkSongBaseline = (latest: Song | undefined) =>
+    requireUnchanged(
+      songBaseline.current,
+      recordFingerprint(latest),
+      "This song changed elsewhere. Your draft is still here. Copy your edits before canceling to load the saved version.",
+    );
   const [dirty, setDirty] = useState(false);
   const allowLeave = useUnsavedEdits(isEditing && dirty);
   const [readingTranspose, setReadingTranspose] = useState(0);
@@ -149,16 +160,19 @@ export const SongPage = () => {
     addingRef.current = true;
     setAddingToSet(true);
     try {
-      const current = await getSetlist(currentSetlistId);
+      const current = occurrence.list?.id === currentSetlistId ? occurrence.list : currentSetlist;
       if (!current) throw new Error("Setlist no longer exists");
       const index =
         occurrence.list?.id === current.id && current.songIds[occurrenceIndex] === id
           ? occurrenceIndex
           : current.songIds.indexOf(id);
       if (index < 0) return;
-      await updateSetlist(current.id, {
-        songIds: current.songIds.filter((_, i) => i !== index),
-        songSettings: occurrenceSettings(current).filter((_, i) => i !== index),
+      await updateSetlist(current.id, (latest) => {
+        requireSameSetlistEntries(current, latest);
+        return {
+          songIds: latest.songIds.filter((_, i) => i !== index),
+          songSettings: occurrenceSettings(latest).filter((_, i) => i !== index),
+        };
       });
       setSetMessage(`Removed one occurrence from ${current.name}`);
       if (occurrence.list?.id === current.id) {
@@ -169,8 +183,8 @@ export const SongPage = () => {
         } else if (index < occurrenceIndex) params.set("occurrence", String(occurrenceIndex - 1));
         navigate(`/song/${id}?${params}`, { replace: true });
       }
-    } catch {
-      setSetMessage("Could not remove the song. Please try again.");
+    } catch (error) {
+      setSetMessage(error instanceof EditConflict ? error.message : "Could not remove the song. Please try again.");
     } finally {
       addingRef.current = false;
       setAddingToSet(false);
@@ -224,6 +238,7 @@ export const SongPage = () => {
       try {
         const loadedSong = await getSong(songId);
         if (loadedSong) {
+          songBaseline.current = recordFingerprint(loadedSong);
           setSong({
             ...loadedSong,
             subtitle: loadedSong.subtitle ?? extractMetadata(loadedSong.content).subtitle,
@@ -251,6 +266,7 @@ export const SongPage = () => {
   useEffect(() => {
     if (openedSongId.current === id) return;
     openedSongId.current = id;
+    songBaseline.current = undefined;
     setIsEditing(startInEditMode);
     setSetMessage("");
     setSaveError("");
@@ -394,10 +410,16 @@ export const SongPage = () => {
       } else if (id) {
         // Setlist entries keep sounding the same: chords moved by keyShift, and a key label
         // corrected by hand must not shift entries that remember the old key.
-        await updateSongAndEntries(id, songData, (setting, before, after) =>
-          rebaseSetting(setting, songKey(before), songKey(after), keyShift),
+        const updated = await updateSongAndEntries(
+          id,
+          (latest) => {
+            checkSongBaseline(latest);
+            return songData;
+          },
+          (setting, before, after) => rebaseSetting(setting, songKey(before), songKey(after), keyShift),
         );
-        setSong((prev) => ({ ...prev, ...songData }));
+        songBaseline.current = recordFingerprint(updated);
+        setSong(updated);
       }
       setKeyShift(0);
       setKeyMessage("");
@@ -410,8 +432,12 @@ export const SongPage = () => {
         navigate(performanceReturn, { state: navigationState });
       }
     } catch (error) {
-      console.error("Failed to save song:", error);
-      setSaveError("Could not save the song. Your edits are still here; please try again.");
+      if (!(error instanceof EditConflict)) console.error("Failed to save song:", error);
+      setSaveError(
+        error instanceof EditConflict
+          ? error.message
+          : "Could not save the song. Your edits are still here; please try again.",
+      );
     } finally {
       setSaving(false);
     }
@@ -421,7 +447,7 @@ export const SongPage = () => {
   const removeSong = async () => {
     if (!id) return;
     try {
-      const deleted = await deleteSong(id);
+      const deleted = await deleteSong(id, checkSongBaseline);
       allowLeave();
       setDirty(false);
       navigate("/");
@@ -434,8 +460,8 @@ export const SongPage = () => {
             navigate(`/song/${deleted.song.id}`);
           },
         });
-    } catch {
-      setSaveError("Could not delete the song. Please try again.");
+    } catch (error) {
+      setSaveError(error instanceof EditConflict ? error.message : "Could not delete the song. Please try again.");
     }
   };
 
@@ -546,6 +572,15 @@ export const SongPage = () => {
             <span className="song-page__meta-tag song-page__key" title="Key">
               {readingDetails.key}
             </span>
+            {hasTempo ? (
+              <TempoIndicator bpm={readingDetails.bpm} time={readingDetails.time} badge />
+            ) : (
+              readingDetails.time && (
+                <span className="song-page__meta-tag" title="Time signature">
+                  {readingDetails.time}
+                </span>
+              )
+            )}
             {song.tags && song.tags.length > 0 && (
               <div className="song-page__tags-inline">
                 {song.tags.map((tag) => (
@@ -575,46 +610,53 @@ export const SongPage = () => {
         <div className="song-page__actions">
           {!isEditing && (
             <>
-              {hasTempo ? (
-                <TempoIndicator bpm={readingDetails.bpm} time={readingDetails.time} badge />
-              ) : (
-                readingDetails.time && (
-                  <span className="song-page__meta-tag" title="Time signature">
-                    {readingDetails.time}
-                  </span>
-                )
-              )}
               <div className="song-page__reading-actions" ref={setHeaderControls} />
-              <button
-                type="button"
-                className="song-page__btn song-page__btn--secondary song-page__btn--icon"
-                disabled={addingToSet}
-                onClick={() => void addToSet()}
-                aria-label="Add to setlist"
-                title="Add this song to the current setlist, or create one dated today"
-              >
-                <ActionIcon name="setlistAdd" />
-              </button>
-              {currentSetlist?.songIds.includes(id ?? "") && (
-                <button
-                  type="button"
-                  className="song-page__btn song-page__btn--secondary song-page__btn--icon"
-                  disabled={addingToSet}
-                  onClick={() => void removeFromSet()}
-                  aria-label="Remove from setlist"
-                  title="Remove one occurrence from the current setlist"
-                >
-                  <ActionIcon name="setlistRemove" />
-                </button>
-              )}
-              <Link
-                to={`/print/song/${id}?transpose=${readingDetails.transpose}${occurrence.list ? `&setlist=${occurrence.list.id}&occurrence=${occurrenceIndex}` : ""}`}
-                className="song-page__btn song-page__btn--secondary song-page__btn--icon"
-                aria-label="Print"
-                title="Print this song or save it as PDF, in the key shown"
-              >
-                <ActionIcon name="print" />
-              </Link>
+              <SongActions
+                actions={(close) => (
+                  <>
+                    <button
+                      type="button"
+                      className="song-page__btn song-page__btn--secondary song-page__btn--icon song-page__secondary-action"
+                      disabled={addingToSet}
+                      onClick={() => {
+                        close();
+                        void addToSet();
+                      }}
+                      aria-label="Add to setlist"
+                      title="Add this song to the current setlist, or create one dated today"
+                    >
+                      <ActionIcon name="setlistAdd" />
+                      <span>Add to setlist</span>
+                    </button>
+                    {currentSetlist?.songIds.includes(id ?? "") && (
+                      <button
+                        type="button"
+                        className="song-page__btn song-page__btn--secondary song-page__btn--icon song-page__secondary-action"
+                        disabled={addingToSet}
+                        onClick={() => {
+                          close();
+                          void removeFromSet();
+                        }}
+                        aria-label="Remove from setlist"
+                        title="Remove one occurrence from the current setlist"
+                      >
+                        <ActionIcon name="setlistRemove" />
+                        <span>Remove from setlist</span>
+                      </button>
+                    )}
+                    <Link
+                      to={`/print/song/${id}?transpose=${readingDetails.transpose}${occurrence.list ? `&setlist=${occurrence.list.id}&occurrence=${occurrenceIndex}` : ""}`}
+                      className="song-page__btn song-page__btn--secondary song-page__btn--icon song-page__secondary-action"
+                      onClick={close}
+                      aria-label="Print"
+                      title="Print this song or save it as PDF, in the key shown"
+                    >
+                      <ActionIcon name="print" />
+                      <span>Print</span>
+                    </Link>
+                  </>
+                )}
+              />
             </>
           )}
           {isEditing ? (

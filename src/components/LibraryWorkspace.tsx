@@ -3,7 +3,6 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import {
   getAllSetlists,
   getAllSongs,
-  getSetlist,
   getSong,
   LIBRARY_CHANGED_EVENT,
   type Setlist,
@@ -14,9 +13,16 @@ import { usePwaState } from "../pwa/lifecycle";
 import { syncHosts } from "../sync";
 import { CLIENT_CONFIG_EVENT } from "../sync/clientConfig";
 import { getSyncConflicts } from "../sync/syncStore";
+import { EditConflict } from "../utils/editConflict";
 import { createLibrarySearch } from "../utils/librarySearch";
-import { defaultSongSetting, occurrenceSettings, settingLabel } from "../utils/setlistSettings";
-import { readSongDrag, songDragType, writeSongDrag } from "../utils/songDrag";
+import {
+  defaultSongSetting,
+  occurrenceSettings,
+  requireSameSetlistEntries,
+  setlistEntriesVersion,
+  settingLabel,
+} from "../utils/setlistSettings";
+import { readSongDrag, type SongDrag, songDragType, writeSongDrag } from "../utils/songDrag";
 import { ActionIcon } from "./ActionIcon";
 import { HighlightedText } from "./HighlightedText";
 import { PwaStatus } from "./PwaStatus";
@@ -92,7 +98,7 @@ export function LibraryWorkspace() {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const openLibrarySearch = useCallback(() => setSearchOpen(true), []);
-  const dragged = useRef<{ songId?: string; index?: number; listId?: string } | null>(null);
+  const dragged = useRef<SongDrag | null>(null);
   const [dropSlot, setDropSlot] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -237,10 +243,8 @@ export function LibraryWorkspace() {
     setBusy(true);
     setError("");
     try {
-      const latest = await getSetlist(current.id);
-      if (!latest) throw new Error("Setlist no longer exists");
-      const ids = [...latest.songIds];
-      const settings = occurrenceSettings(latest);
+      const ids = [...current.songIds];
+      const settings = occurrenceSettings(current);
       if (songId) {
         const slot = to === undefined ? ids.length : Math.max(0, Math.min(to, ids.length));
         ids.splice(slot, 0, songId);
@@ -263,7 +267,10 @@ export function LibraryWorkspace() {
         const [setting] = settings.splice(from, 1);
         settings.splice(to, 0, setting);
       } else return;
-      await updateSetlist(current.id, { songIds: ids, songSettings: settings });
+      await updateSetlist(current.id, (latest) => {
+        requireSameSetlistEntries(current, latest);
+        return { songIds: ids, songSettings: settings };
+      });
       const params = new URLSearchParams(location.search);
       if (activeOccurrence !== undefined) {
         let index = activeOccurrence;
@@ -283,9 +290,9 @@ export function LibraryWorkspace() {
         navigate(`${location.pathname}?${params}`, { replace: true });
       }
       setLists(await getAllSetlists());
-    } catch {
+    } catch (error) {
       focusAfterEdit.current = null;
-      setError("Could not update the setlist. Please try again.");
+      setError(error instanceof EditConflict ? error.message : "Could not update the setlist. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -299,6 +306,10 @@ export function LibraryWorkspace() {
     finishDrag();
     if (!source || busy || !current) return;
     if (source.listId === current.id && source.index !== undefined) {
+      if (source.entriesVersion !== setlistEntriesVersion(current)) {
+        setError("The setlist songs changed elsewhere. Review the current order before trying again.");
+        return;
+      }
       const to = slot > source.index ? slot - 1 : slot;
       if (to !== source.index) void changeSetlist(undefined, source.index, to);
     } else if (source.songId) void changeSetlist(source.songId, undefined, slot);
@@ -635,12 +646,14 @@ export function LibraryWorkspace() {
                                   aria-current={activeOccurrence === index ? "page" : undefined}
                                   draggable={!busy}
                                   onDragStart={(event) => {
-                                    dragged.current = { index, listId: current.id };
-                                    writeSongDrag(
-                                      event,
-                                      { songId: id, index, listId: current.id },
-                                      songMap.get(id)?.title ?? "Song",
-                                    );
+                                    const source = {
+                                      songId: id,
+                                      index,
+                                      listId: current.id,
+                                      entriesVersion: setlistEntriesVersion(current),
+                                    };
+                                    dragged.current = source;
+                                    writeSongDrag(event, source, songMap.get(id)?.title ?? "Song");
                                   }}
                                   onDragEnd={finishDrag}
                                   title="Drag to reorder; Alt+Up/Down moves, Alt+Delete removes this entry"
@@ -691,8 +704,15 @@ export function LibraryWorkspace() {
                                   source?.listId === current.id &&
                                   source.index !== undefined &&
                                   current.songIds[source.index] === source.songId
-                                )
+                                ) {
+                                  if (source.entriesVersion !== setlistEntriesVersion(current)) {
+                                    setError(
+                                      "The setlist songs changed elsewhere. Review the current order before trying again.",
+                                    );
+                                    return;
+                                  }
                                   void changeSetlist(undefined, undefined, undefined, source.index);
+                                }
                               }}
                             >
                               Drop here to remove
