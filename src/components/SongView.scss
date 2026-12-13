@@ -1,5 +1,4 @@
-// Standard system sans-serif font stack
-$font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+$font-stack: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
 .song-view {
   display: flex;
@@ -14,8 +13,8 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
     display: flex;
     gap: 0.75rem;
     padding: 0.5rem 1rem;
-    background: rgba(0, 0, 0, 0.25);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
     flex-wrap: wrap;
     flex-shrink: 0;
   }
@@ -33,19 +32,21 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
 
   &__control-label {
     white-space: nowrap;
-    font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.5);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-secondary);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
   }
 
   &__buttons {
     display: flex;
     align-items: center;
     gap: 0.25rem;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color);
     border-radius: 8px;
-    padding: 0.25rem;
+    padding: 0.2rem;
   }
 
   &__btn {
@@ -53,47 +54,73 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
     align-items: center;
     justify-content: center;
     min-width: 32px;
-    height: 36px;
-    padding: 0 0.4rem;
+    height: 34px;
+    padding: 0 0.5rem;
     background: transparent;
     border: none;
     border-radius: 6px;
     font-size: 0.8rem;
     font-weight: 600;
-    color: #fff;
+    color: var(--text-primary);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background var(--transition-fast);
 
     &:hover {
-      background: rgba(79, 70, 229, 0.4);
-    }
-
-    &:active {
-      transform: scale(0.95);
+      background: rgba(99, 102, 241, 0.24);
     }
 
     &--auto {
-      margin-left: 0.5rem;
-      padding: 0 0.6rem;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      margin-left: 0.35rem;
+      padding: 0 0.65rem;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-color);
     }
 
     &--active {
-      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      background: var(--color-primary);
       border-color: transparent;
       color: #fff;
     }
   }
 
-  &__select { color: white; background: #25253b; border: 1px solid #57516f; border-radius: 6px; padding: .35rem; }
+  &__select {
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0.3rem 0.45rem;
+    font-size: 0.78rem;
+  }
 
   &__value {
     min-width: 36px;
     text-align: center;
     font-size: 0.85rem;
-    font-weight: 500;
-    color: #a5b4fc;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-accent);
+  }
+
+  &__value-btn {
+    height: 34px;
+    padding: 0 0.35rem;
+    border-radius: 6px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: rgba(99, 102, 241, 0.2);
+    }
+
+    &:disabled {
+      cursor: default;
+    }
+
+    &--bypassed {
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
   }
 
   &__toggle {
@@ -111,12 +138,12 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
     }
 
     input:focus-visible + .song-view__toggle-slider {
-      outline: 2px solid #a5b4fc;
+      outline: 2px solid var(--color-accent);
       outline-offset: 3px;
     }
 
     input:checked + .song-view__toggle-slider {
-      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      background: var(--color-primary);
     }
 
     input:checked + .song-view__toggle-slider::before {
@@ -128,12 +155,12 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
     position: relative;
     width: 42px;
     height: 24px;
-    background: rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.18);
     border-radius: 12px;
-    transition: all 0.2s ease;
+    transition: background var(--transition-fast);
 
     &::before {
-      content: '';
+      content: "";
       position: absolute;
       top: 3px;
       left: 3px;
@@ -141,13 +168,12 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
       height: 18px;
       background: #fff;
       border-radius: 50%;
-      transition: transform 0.2s ease;
+      transition: transform var(--transition-fast);
     }
   }
 
-
   &__error {
-    color: #fbbf24;
+    color: var(--color-warning);
     margin: 0 0 1rem;
   }
 
@@ -158,38 +184,65 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
     font-size: inherit;
   }
 
-
   &__content--reading {
-    .reading-line { display: flex; flex-wrap: wrap; align-items: flex-end; margin-bottom: .25em; }
-    .chord-word { display: inline-flex; align-items: flex-end; }
-    .chord-fragment { display: inline-flex; flex-direction: column; justify-content: flex-end; }
-    // Chords without lyric text still need a lyric row beneath them.
-    .lyrics:empty { min-height: 1lh; }
-    .chord:empty { padding-right: 0; }
-    .chord:empty::before { content: '\00a0'; }
-    td, .label, .comment { white-space: normal; overflow-wrap: anywhere; }
-    table { max-width: 100%; }
+    .reading-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      margin-bottom: 0.25em;
+    }
+
+    .chord-word {
+      display: inline-flex;
+      align-items: flex-end;
+    }
+
+    .chord-fragment {
+      display: inline-flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    .lyrics:empty {
+      min-height: 1lh;
+    }
+
+    .chord:empty {
+      padding-right: 0;
+    }
+
+    .chord:empty::before {
+      content: "\00a0";
+    }
+
+    td,
+    .label,
+    .comment {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    table {
+      max-width: 100%;
+    }
   }
 
-  // Wrapper for measuring available space
   &__wrapper {
     flex: 1;
     min-height: 0;
     overflow: hidden;
+    position: relative;
 
     &--scroll {
       overflow: auto;
     }
-    position: relative;
   }
 
   &__content {
-    padding: 0.75rem 1rem;
+    padding: 0.85rem 1.15rem;
     font-family: $font-stack;
-    line-height: 1.4;
-
-    // Height and column count are chosen from actual browser measurements.
-    column-gap: 1.5rem;
+    line-height: 1.42;
+    column-gap: 1.75rem;
     column-rule: none;
     column-fill: balance;
 
@@ -203,18 +256,18 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
       }
     }
 
-    // Hide title and artist - already shown in header
-    h1, h2, .title, .artist, .subtitle {
+    h1,
+    h2,
+    .title,
+    .artist,
+    .subtitle {
       display: none;
     }
 
-    // HtmlTableFormatter output styling
     table {
       border-collapse: collapse;
       border-spacing: 0;
       width: auto;
-      
-      // Prevent table rows from breaking across columns
       break-inside: avoid;
       page-break-inside: avoid;
     }
@@ -230,11 +283,10 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
       white-space: nowrap;
     }
 
-    // Row styling - each row is a line with chords above lyrics
     .row {
       break-inside: avoid;
       page-break-inside: avoid;
-      margin-bottom: 0.1em;
+      margin-bottom: 0.12em;
 
       &:has(.label, .comment) {
         break-after: avoid-column;
@@ -242,48 +294,53 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
     }
 
     .lyrics {
-      color: #fff;
+      color: var(--text-primary);
       white-space: pre;
     }
 
     .chord {
       color: #f59e0b;
-      font-weight: 600;
-      font-size: 0.9em;
-      padding-right: 0.2em;
+      font-weight: 700;
+      font-size: 0.92em;
+      padding-right: 0.25em;
       vertical-align: bottom;
       white-space: nowrap;
+
+      &--optional {
+        color: rgba(245, 158, 11, 0.56);
+        font-weight: 500;
+      }
     }
 
     .paragraph {
-      margin-bottom: 0.75em;
+      margin-bottom: 0.8em;
       break-inside: avoid-column;
       page-break-inside: avoid;
     }
 
     .comment {
-      color: rgba(255, 255, 255, 0.4);
+      color: var(--text-muted);
       font-style: italic;
       margin-bottom: 0.3em;
       break-inside: avoid;
     }
 
-    // Section labels (Verse, Chorus, Bridge, etc.)
+    // Section labels with crisp left marker (border-bottom stays 0 per layout invariant)
     .label {
       display: block;
       color: #a5b4fc;
-      font-weight: 600;
-      font-size: 0.8em;
+      font-weight: 700;
+      font-size: 0.78em;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
-      margin: 0.6em 0 0.15em;
-      padding-bottom: 0;
+      letter-spacing: 0.07em;
+      margin: 0.65em 0 0.2em;
+      padding: 0 0 0 0.5em;
+      border-left: 3px solid currentColor;
       border-bottom: 0;
       break-after: avoid;
       page-break-after: avoid;
     }
 
-    // First label doesn't need top margin
     > .label:first-child,
     > table:first-child .label:first-child,
     > .paragraph:first-child .label {
@@ -292,7 +349,6 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
   }
 }
 
-// Responsive adjustments for controls
 @media (max-width: 480px) {
   .song-view {
     &__header {
@@ -314,26 +370,83 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
     }
 
     &__content {
-      padding: 1rem;
+      padding: 0.85rem 1rem;
     }
   }
 }
-.song-view__pagination { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem; flex-shrink: 0; border-top: 1px solid #ffffff20;
-  button { min-height: 48px; padding: .7rem; background: #4f46e5; border-radius: 8px; color: white; &:disabled { opacity: .4; } }
-  output { font-size: .85rem; white-space: nowrap; }
+
+.song-view__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+
+  button {
+    min-height: 44px;
+    padding: 0.55rem 0.95rem;
+    background: var(--color-primary);
+    border-radius: 8px;
+    color: white;
+    font-weight: 600;
+
+    &:hover:not(:disabled) {
+      background: var(--color-primary-hover);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+
+  output {
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
 }
-.song-view__content .label, .song-page__preview-content .label {
- &.section-chorus { color: #5eead4; border-color: #2dd4bf66; }
- &.section-verse { color: #a5b4fc; border-color: #818cf866; }
- &.section-prechorus { color: #93c5fd; border-color: #60a5fa66; }
- &.section-bridge { color: #f0abfc; border-color: #e879f966; }
- &.section-intro { color: #c4b5fd; border-color: #a78bfa66; }
- &.section-outro { color: #fcd34d; border-color: #fbbf2466; }
- &.section-instrumental { color: #fdba74; border-color: #fb923c66; }
+
+.song-view__content .label,
+.song-page__preview-content .label {
+  &.section-chorus {
+    color: #5eead4;
+  }
+
+  &.section-verse {
+    color: #a5b4fc;
+  }
+
+  &.section-prechorus {
+    color: #93c5fd;
+  }
+
+  &.section-bridge {
+    color: #f0abfc;
+  }
+
+  &.section-intro {
+    color: #c4b5fd;
+  }
+
+  &.section-outro {
+    color: #fcd34d;
+  }
+
+  &.section-instrumental {
+    color: #fdba74;
+  }
 }
 
 @media (max-width: 600px) {
-  .song-view__controls { gap: .375rem .5rem; padding: .375rem .75rem; align-items: center; }
+  .song-view__controls {
+    gap: 0.375rem 0.5rem;
+    padding: 0.375rem 0.75rem;
+    align-items: center;
+  }
+
   .song-view__control-group > .song-view__control-label {
     position: absolute;
     width: 1px;
@@ -342,9 +455,20 @@ $font-stack: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica N
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .song-view__control-group { gap: .25rem; }
-  .song-view__btn--auto { margin-left: .125rem; }
+
+  .song-view__control-group {
+    gap: 0.25rem;
+  }
+
+  .song-view__btn--auto {
+    margin-left: 0.125rem;
+  }
 }
 
-.song-view__controls[hidden] { display: none; }
-.song-view__close { margin-left: auto; }
+.song-view__controls[hidden] {
+  display: none;
+}
+
+.song-view__close {
+  margin-left: auto;
+}

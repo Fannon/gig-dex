@@ -367,7 +367,13 @@ export function LibraryWorkspace() {
             .map((song) => ({
               id: song.id,
               label: song.title,
-              detail: [song.subtitle, song.artist, ...song.tags.map((tag) => `#${tag.replace(/^#+/, "")}`)]
+              detail: [
+                song.key ? `Key ${song.key}` : "",
+                song.tempo ? `${song.tempo} BPM` : "",
+                song.subtitle,
+                song.artist,
+                ...song.tags.map((tag) => `#${tag.replace(/^#+/, "")}`),
+              ]
                 .filter(Boolean)
                 .join(" · "),
               type: "Song" as const,
@@ -414,7 +420,23 @@ export function LibraryWorkspace() {
             </button>
           )}
           <Link to="/" className="workspace-brand home-page__title">
-            Gig-Dex
+            <svg
+              className="workspace-brand__mark"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 18V5l12-2v13" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="16" r="3" />
+            </svg>
+            <span>Gig-Dex</span>
           </Link>
           <nav aria-label="Main navigation">
             <Link to="/" aria-current={songsPage ? "page" : undefined}>
@@ -571,7 +593,12 @@ export function LibraryWorkspace() {
                                 }
                               >
                                 <strong>{song.title}</strong>
-                                <small>{[song.subtitle, song.artist].filter(Boolean).join(" · ")}</small>
+                                {(song.subtitle || song.artist || song.key) && (
+                                  <small className="library-sidebar__song-meta">
+                                    <span>{[song.subtitle, song.artist].filter(Boolean).join(" · ")}</span>
+                                    {song.key && <span className="library-sidebar__key">{song.key}</span>}
+                                  </small>
+                                )}
                               </Link>
                             </div>
                           ))}
@@ -788,6 +815,7 @@ export function LibraryWorkspace() {
       <dialog
         id="library-search"
         ref={dialog}
+        closedby="any"
         className="workspace-search"
         aria-label="Search library"
         onClick={(event) => {

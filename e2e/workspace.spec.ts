@@ -131,8 +131,7 @@ test("transpose persists per repeated occurrence, follows reorder and performanc
   const titleSize = await page.locator(".performance-page__bar h1").evaluate((el) => getComputedStyle(el).fontSize);
   await expect(page.locator(".performance-page__key")).toHaveCSS("font-size", titleSize);
   await expect(page.locator(".performance-page__transpose")).toHaveCSS("font-size", titleSize);
-  await page.getByRole("button", { name: "Performance options", exact: true }).click();
-  await page.getByRole("button", { name: "Song controls" }).click();
+  await page.getByRole("button", { name: "Song controls", exact: true }).click();
   await page.getByRole("button", { name: "+1", exact: true }).click();
   await expect(page.locator(".performance-page__key")).toHaveText("Key Bm");
   await expect(page.locator(".performance-page__transpose")).toHaveText("T+2");

@@ -7,8 +7,14 @@
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
 
+  &:modal {
+    overscroll-behavior: contain;
+  }
+
   &::backdrop {
     background: #0009;
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 
   h2 {

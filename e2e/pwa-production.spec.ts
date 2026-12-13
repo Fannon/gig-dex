@@ -76,11 +76,13 @@ test("production upgrade waits for editors and readers across tabs; offline rela
       .fill(Array.from({ length: 90 }, (_, index) => `[C]Synthetic tablet reading line ${index + 1}`).join("\n"));
     await page.getByRole("button", { name: "Save", exact: true }).click();
     const songUrl = page.url();
+    await page.goto(`${fixture.url}settings`);
+    await page.getByLabel("Reading mode").selectOption("scroll");
+    await page.goto(songUrl);
     await page.getByRole("link", { name: "Perform", exact: true }).click();
     const performUrl = page.url();
-    await page.getByRole("button", { name: "Performance options", exact: true }).click();
-    await page.getByLabel("Reading mode").selectOption("scroll");
     const reader = page.locator(".song-view__wrapper");
+    await expect(page.locator(".song-view")).toHaveAttribute("data-layout", "scroll");
     await expect.poll(() => reader.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
     await reader.evaluate((node) => {
       node.scrollTop = 450;
@@ -115,9 +117,7 @@ test("production upgrade waits for editors and readers across tabs; offline rela
     await page.getByRole("button", { name: "Save", exact: true }).click();
     // Editing content invalidates the old reading signature; save a position for the reviewed song.
     await page.getByRole("link", { name: "Perform", exact: true }).click();
-    await page.getByRole("button", { name: "Performance options", exact: true }).click();
-    await expect(page.getByLabel("Reading mode")).toHaveValue("scroll");
-    await page.getByRole("button", { name: "Close performance options" }).click();
+    await expect(page.locator(".song-view")).toHaveAttribute("data-layout", "scroll");
     await expect.poll(() => reader.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
     await reader.evaluate((node) => {
       node.scrollTop = 450;
@@ -133,9 +133,6 @@ test("production upgrade waits for editors and readers across tabs; offline rela
     const cold = await context.newPage();
     await cold.goto(performUrl);
     await expect(cold.getByRole("heading", { name: "Offline tablet song" })).toBeVisible();
-    await cold.getByRole("button", { name: "Performance options", exact: true }).click();
-    await expect(cold.getByLabel("Reading mode")).toHaveValue("scroll");
-    await cold.getByRole("button", { name: "Close performance options" }).click();
     await expect.poll(() => cold.locator(".song-view__wrapper").evaluate((node) => node.scrollTop)).toBeCloseTo(450, 0);
     await cold.getByRole("link", { name: "← Exit" }).click();
     await cold.getByRole("button", { name: "Edit", exact: true }).click();

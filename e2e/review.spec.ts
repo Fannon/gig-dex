@@ -241,14 +241,14 @@ test("performance remains usable when reading preferences cannot be stored", asy
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await seedLibrary(page);
+  const songUrl = page.url();
+  await page.goto("./settings");
+  await page.getByLabel("Reading mode").selectOption("scroll");
+  await expect(page.getByLabel("Reading mode")).toHaveValue("scroll");
+  await page.goto(songUrl);
   await page.getByRole("link", { name: "Perform", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Harbor Lights", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Performance options", exact: true }).click();
-  await page.getByLabel("Reading mode").selectOption("scroll");
-  await expect(page.getByRole("dialog", { name: "Performance options" })).not.toBeVisible();
-  await expect(page.locator(".song-view")).toHaveAttribute("data-layout", "scroll");
-  await page.getByRole("button", { name: "Performance options", exact: true }).click();
-  await expect(page.getByLabel("Reading mode")).toHaveValue("scroll");
+  await expect(page.locator(".song-view")).toHaveAttribute("data-layout", "fit");
   expect(errors).toEqual([]);
 });
 

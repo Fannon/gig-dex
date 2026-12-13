@@ -37,8 +37,9 @@ export function readingHtml(html: string): string {
         fragment.className = "chord-fragment";
         if (chords.length) {
           const chord = document.createElement("span");
-          chord.className = "chord";
-          chord.textContent = chordHere ? segment.chord : "";
+          const value = chordHere ? segment.chord : "";
+          chord.className = /^\([^)]+\)$/.test(value.trim()) ? "chord chord--optional" : "chord";
+          chord.textContent = value;
           fragment.append(chord);
         }
         const lyric = document.createElement("span");

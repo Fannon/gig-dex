@@ -124,10 +124,11 @@ export function PwaSettings() {
       <section className="settings-page__card" aria-labelledby="offline-install-heading">
         <h3 id="offline-install-heading">Install Gig-Dex</h3>
         <p>
-          Open Gig-Dex from your home screen or desktop. If no install button appears, use your browser’s Install app or
-          Add to home screen option.
+          {state.installed
+            ? "Gig-Dex is running as an installed app on this device."
+            : "Install Gig-Dex to your desktop or tablet home screen for full-screen stage mode and instant offline launch."}
         </p>
-        {state.installable && (
+        {state.installable && !state.installed && (
           <button
             type="button"
             className="settings-page__button--primary"
@@ -141,13 +142,13 @@ export function PwaSettings() {
         <details>
           <summary>Install on an Android tablet</summary>
           <p>
-            Open the production HTTPS app in Chrome, then choose ⋮ → Add to home screen → Install. The wording may vary.
-            Open the installed app and import or sync your library, then test reopening it in airplane mode before a
-            gig.
+            On Android or desktop Chrome/Edge, click <strong>Install Gig-Dex</strong> above when available, or use the
+            browser menu (⋮ → Add to home screen → Install). On iPad or iPhone Safari, tap Share → Add to Home Screen.
+            Test reopening Gig-Dex in airplane mode before a gig.
           </p>
           <p>
-            In performance mode, enable Keep screen awake to prevent the display from sleeping. The app reports whether
-            the browser granted it.
+            In Settings → Performance &amp; stage, enable Keep screen awake to prevent the display from sleeping while
+            performing.
           </p>
         </details>
       </section>

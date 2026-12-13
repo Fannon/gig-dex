@@ -4,8 +4,8 @@
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background: linear-gradient(180deg, #0f0f23 0%, #1a1a2e 100%);
-  color: #fff;
+  background: var(--bg-primary);
+  color: var(--text-primary);
 
   &--loading {
     align-items: center;
@@ -28,9 +28,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem;
+    min-height: 54px;
     padding: 0.5rem 1rem;
-    background: rgba(0, 0, 0, 0.3);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
   }
 
@@ -84,6 +85,13 @@
     align-self: center;
   }
 
+  &__capo-note {
+    align-self: center;
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+  }
+
   &__tags-inline {
     display: flex;
     gap: 0.35rem;
@@ -127,18 +135,17 @@
     }
 
     &--primary {
-      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      background: var(--color-primary);
       color: #fff;
 
       &:hover:not(:disabled) {
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.4);
+        background: var(--color-primary-hover);
       }
     }
 
     &--secondary {
       background: rgba(255, 255, 255, 0.1);
-      color: #fff;
+      color: var(--text-primary);
 
       &:hover {
         background: rgba(255, 255, 255, 0.15);
@@ -339,7 +346,7 @@
     }
 
     &--active {
-      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      background: var(--color-primary);
       color: #fff;
     }
   }
@@ -483,6 +490,11 @@
       font-weight: 600;
       font-size: 0.85em;
       white-space: pre; // Preserve chord spacing
+
+      &--optional {
+        color: rgba(245, 158, 11, 0.56);
+        font-weight: 500;
+      }
     }
 
     .lyrics {
@@ -551,9 +563,9 @@
 
 .song-page__preview-content { .label { display: block; font-weight: 600; font-size: .8em; text-transform: uppercase; letter-spacing: .06em; margin: .6em 0 .15em; } .chord { padding-right: .2em; } }
 
-.song-page__header { gap: .5rem; padding-inline: .65rem; }
+.song-page__header { gap: .5rem; padding-inline: .65rem; min-height: 57px; }
 .song-page__actions { gap: .3rem; }
-.song-page__btn { padding-inline: .55rem; white-space: nowrap; }
+.song-page__btn { height: 38px; padding-inline: .55rem; white-space: nowrap; }
 .song-page__set-message { font-size: .75rem; color: var(--text-secondary); }
 @media (max-width: 650px) {
  .song-page__title-row { flex-basis: 100%; }
@@ -566,6 +578,38 @@
 .song-page__btn--icon { min-width: 38px; justify-content: center; svg { width: 20px; height: 20px; } }
 
 .song-page__set-count { font-size: .75rem; color: var(--color-accent, #a78bfa); white-space: nowrap; }
+
+.song-page__set-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-elevated);
+  align-self: center;
+}
+
+.song-page__set-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--text-primary);
+  &:hover:not([aria-disabled=true]) { background: rgba(99, 102, 241, 0.22); }
+  &[aria-disabled=true] { opacity: 0.35; cursor: default; }
+}
+
+.song-page__set-pos {
+  padding: 0 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent);
+  white-space: nowrap;
+}
 
 .song-page__reading-actions { display: flex; align-items: center; gap: .3rem; }
 .song-page__reading-actions .song-view__buttons { padding: 1px; }

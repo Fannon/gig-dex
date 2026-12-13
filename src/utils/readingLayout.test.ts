@@ -52,4 +52,16 @@ describe("word wrapping with chord positions", () => {
         .filter(Boolean),
     ).toEqual(["C", "G", "Am"]);
   });
+  it("preserves optional parenthesized chord classes when wrapping lines", () => {
+    const html = readingHtml(format("[G]Main line [(Am7)]passing [(C)]"));
+    const element = dom(html);
+    const chords = Array.from(element.querySelectorAll(".chord"))
+      .filter((el) => el.textContent)
+      .map((el) => ({ text: el.textContent, optional: el.classList.contains("chord--optional") }));
+    expect(chords).toEqual([
+      { text: "G", optional: false },
+      { text: "(Am7)", optional: true },
+      { text: "(C)", optional: true },
+    ]);
+  });
 });

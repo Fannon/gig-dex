@@ -37,7 +37,7 @@ test("Sets supports adding songs, occurrence reordering, end drops and removal",
   const { first, list } = await seed(page);
   await page.goto(`./setlist/${list}`);
   const rows = page.locator(".setlists-page__song");
-  const end = page.locator(".setlists-page__drop-end");
+  const listEl = page.locator(".setlists-page__songs");
   await expect(rows).toHaveCount(2);
   await page.getByRole("button", { name: "Add songs", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "Add songs", exact: true });
@@ -50,7 +50,11 @@ test("Sets supports adding songs, occurrence reordering, end drops and removal",
     .nth(0)
     .getByRole("button", { name: /First fixture/ })
     .click();
-  await rows.nth(0).locator(".setlists-page__song-select").dragTo(end);
+  const listBox = await listEl.boundingBox();
+  await rows
+    .nth(0)
+    .locator(".setlists-page__song-select")
+    .dragTo(listEl, { targetPosition: { x: 80, y: Math.max(40, (listBox?.height ?? 300) - 16) } });
   await expect(rows.nth(2)).toContainText("T+1");
   await expect(rows.nth(0)).toContainText("T-2");
   await expect(
@@ -62,10 +66,10 @@ test("Sets supports adding songs, occurrence reordering, end drops and removal",
   expect(
     Math.abs((open?.y ?? 0) + (open?.height ?? 0) / 2 - ((title?.y ?? 0) + (title?.height ?? 0) / 2)),
   ).toBeLessThan(8);
-  await rows.nth(2).locator(".setlists-page__song-select").dragTo(page.locator(".setlists-page__drop-remove"));
+  await rows.nth(2).getByRole("button", { name: "Remove song 3", exact: true }).click();
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toContainText("T-2");
-  await rows.first().locator(".setlists-page__song-select").dragTo(page.locator(".setlists-page__drop-remove"));
+  await rows.first().getByRole("button", { name: "Remove song 1", exact: true }).click();
   await expect(rows).toHaveCount(1);
   await expect(
     page.getByRole("region", { name: "Song preview" }).getByRole("heading", { name: "Second fixture" }),
@@ -123,7 +127,7 @@ test("song and Sets headers share compact sizing and the Sets preview remains us
     .getByRole("navigation", { name: "Setlist panels" })
     .getByRole("button", { name: "Songs", exact: true })
     .click();
-  await expect(page.locator(".setlists-page__drop-end")).toBeVisible();
+  await expect(page.locator(".setlists-page__songs")).toBeVisible();
   await expect(page.getByRole("link", { name: "Perform", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   await page.screenshot({ path: "reports/sets/content-phone.png" });
