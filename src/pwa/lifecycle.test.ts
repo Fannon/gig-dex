@@ -240,3 +240,20 @@ it("queues a requested restart until all work finishes and allows cancelling it"
   expect(reload).toHaveBeenCalledTimes(1);
   expect(result.current.blocked).toBe(false);
 });
+
+it("supports the Web Install API when available and handles dismissal cleanly", async () => {
+  const install = vi.fn().mockRejectedValueOnce(new DOMException("Dismissed", "AbortError")).mockResolvedValueOnce({
+    manifestId: "/",
+  });
+  Object.defineProperty(navigator, "install", { configurable: true, value: install });
+  const pwa = await import("./lifecycle");
+  const { result } = renderHook(pwa.usePwaState);
+  expect(result.current.webInstallSupported).toBe(true);
+  expect(result.current.installable).toBe(true);
+  await act(pwa.installPwa);
+  expect(result.current.installable).toBe(true);
+  expect(result.current.installed).toBe(false);
+  await act(pwa.installPwa);
+  expect(result.current.installed).toBe(true);
+  expect(result.current.installable).toBe(false);
+});

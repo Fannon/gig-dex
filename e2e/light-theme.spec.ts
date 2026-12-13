@@ -6,7 +6,7 @@ test("themes are offered darkest first and the light theme keeps text readable",
   await page.goto("./settings");
   await expect(page.getByLabel("Theme", { exact: true }).locator("option")).toHaveText([
     "Pure black",
-    "Dark violet",
+    "Soft dark (low glare)",
     "Light",
   ]);
   await page.getByLabel("Theme", { exact: true }).selectOption("light");

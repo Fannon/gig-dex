@@ -82,7 +82,7 @@ export const SETLIST_SHUFFLE = `{title: The Setlist Shuffle}
 {start_of_verse: Verse 4}
 [E7]Hit Perform setlist, then swipe or [A7]press the arrow [E7]keys.
 [A7]Perform setlist, then swipe or [E7]press the arrow keys.
-[B7]Open the gear for Keep screen awake: [A7]no napping, phone, [E7]please. [B7]
+[B7]Turn on Keep screen awake in Settings: [A7]no napping, phone, [E7]please. [B7]
 {end_of_verse}
 
 {start_of_verse: Outro}

@@ -1,4 +1,13 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type MutableRefObject,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useReadingPreferences } from "../hooks/useReadingPreferences";
 import { useSongReading } from "../hooks/useSongReading";
@@ -10,9 +19,15 @@ import { createSongFitChecker, findSongLayout } from "../utils/songLayout";
 import { ActionIcon } from "./ActionIcon";
 import "./SongView.scss";
 
+export interface SongViewHandle {
+  /** Turn page or scroll inside the song; returns false if already at the boundary. */
+  stepPage: (delta: -1 | 1) => boolean;
+}
+
 interface SongViewProps {
   transposeValue?: number;
   onTransposeChange?: (value: number) => void;
+  viewRef?: MutableRefObject<SongViewHandle | null>;
   content: string;
   fitToScreen?: boolean;
   onKeyChange?: (key: string | null) => void;
@@ -20,11 +35,13 @@ interface SongViewProps {
   paginated?: boolean;
   hideControls?: boolean;
   headerControls?: HTMLElement | null;
+  extraControls?: ReactNode;
 }
 
 export const SongView = ({
   transposeValue,
   onTransposeChange,
+  viewRef,
   content,
   fitToScreen = true,
   onKeyChange,
@@ -32,6 +49,7 @@ export const SongView = ({
   paginated = false,
   hideControls = false,
   headerControls,
+  extraControls,
 }: SongViewProps) => {
   const [readingTheme, setReadingTheme] = useState(savedReadingTheme);
   useEffect(() => {
@@ -41,9 +59,21 @@ export const SongView = ({
   }, []);
   const [localTranspose, setLocalTranspose] = useState(0);
   const transpose = transposeValue ?? localTranspose;
+  const [savedTranspose, setSavedTranspose] = useState(0);
+  useEffect(() => {
+    if (transpose !== 0) setSavedTranspose(transpose);
+  }, [transpose]);
   const setTranspose = (value: number) => {
     setLocalTranspose(value);
     onTransposeChange?.(value);
+  };
+  const toggleTransposeBypass = () => {
+    if (transpose !== 0) {
+      setSavedTranspose(transpose);
+      setTranspose(0);
+    } else if (savedTranspose !== 0) {
+      setTranspose(savedTranspose);
+    }
   };
   const [fontSize, setFontSize] = useState(fitToScreen ? 16 : 18);
   const [autoSize, setAutoSize] = useState(fitToScreen);
@@ -63,6 +93,8 @@ export const SongView = ({
   }, []);
   const [{ chordMode, maxColumns: columnLimit, wrapLines }] = useReadingPreferences();
   const [showChords, setShowChords] = useState(true);
+  const [autoScroll, setAutoScroll] = useState(false);
+  const [scrollSpeed, setScrollSpeed] = useState<1 | 2 | 3>(2);
   const [displayOpen, setDisplayOpen] = useState(false);
   const displayId = useId();
   const displayButton = useRef<HTMLButtonElement>(null);
@@ -123,6 +155,68 @@ export const SongView = ({
     () => (!layout.fits && wrapLines ? readingHtml(parsed.html) : parsed.html),
     [layout.fits, wrapLines, parsed.html],
   );
+
+  useEffect(() => {
+    if (!autoScroll || layout.fits || paginated) return;
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+    let raf = 0;
+    let last = performance.now();
+    let remainder = 0;
+    const pxPerSec = scrollSpeed === 1 ? 20 : scrollSpeed === 2 ? 36 : 56;
+    const step = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      if (wrapper.scrollTop + wrapper.clientHeight >= wrapper.scrollHeight - 2) {
+        setAutoScroll(false);
+        return;
+      }
+      remainder += pxPerSec * dt;
+      const whole = Math.floor(remainder);
+      if (whole >= 1) {
+        wrapper.scrollTop += whole;
+        remainder -= whole;
+      }
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [autoScroll, scrollSpeed, layout.fits, paginated]);
+
+  // Reset auto-scroll when the song changes or switches to fit/paginated mode.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Song/mode resets auto-scroll.
+  useEffect(() => {
+    setAutoScroll(false);
+  }, [content, paginated, layout.fits]);
+
+  const latestReading = useRef(reading);
+  latestReading.current = reading;
+  useEffect(() => {
+    if (!viewRef) return;
+    viewRef.current = {
+      stepPage: (delta) => {
+        if (paginated) {
+          const current = latestReading.current;
+          const next = current.page + delta;
+          if (next < 0 || next >= current.pages.length) return false;
+          current.turn(delta);
+          return true;
+        }
+        const wrapper = wrapperRef.current;
+        if (!wrapper || layout.fits) return false;
+        const maxScroll = wrapper.scrollHeight - wrapper.clientHeight;
+        if (maxScroll <= 4) return false;
+        if (delta > 0 && wrapper.scrollTop >= maxScroll - 4) return false;
+        if (delta < 0 && wrapper.scrollTop <= 4) return false;
+        const step = Math.max(120, Math.round(wrapper.clientHeight * 0.78));
+        wrapper.scrollTop = Math.max(0, Math.min(maxScroll, wrapper.scrollTop + delta * step));
+        return true;
+      },
+    };
+    return () => {
+      viewRef.current = null;
+    };
+  }, [viewRef, paginated, layout.fits]);
 
   useEffect(() => {
     onKeyChange?.(parsed.key);
@@ -274,7 +368,29 @@ export const SongView = ({
         >
           -1
         </button>
-        <span className="song-view__value">{transpose > 0 ? `+${transpose}` : transpose}</span>
+        <button
+          type="button"
+          className={`song-view__value song-view__value-btn${transpose === 0 && savedTranspose !== 0 ? " song-view__value-btn--bypassed" : ""}`}
+          disabled={transpose === 0 && savedTranspose === 0}
+          aria-pressed={transpose !== 0}
+          aria-label={
+            transpose !== 0
+              ? `Bypass transpose ${transpose > 0 ? `+${transpose}` : transpose}`
+              : savedTranspose !== 0
+                ? `Restore transpose ${savedTranspose > 0 ? `+${savedTranspose}` : savedTranspose}`
+                : "Transpose 0"
+          }
+          title={
+            transpose !== 0
+              ? `Click to bypass transpose (${transpose > 0 ? `+${transpose}` : transpose} → 0)`
+              : savedTranspose !== 0
+                ? `Click to restore transpose (${savedTranspose > 0 ? `+${savedTranspose}` : savedTranspose})`
+                : "Transpose offset"
+          }
+          onClick={toggleTransposeBypass}
+        >
+          {transpose > 0 ? `+${transpose}` : transpose}
+        </button>
         <button
           type="button"
           onClick={() => handleTranspose(1)}
@@ -360,6 +476,33 @@ export const SongView = ({
               <span className="song-view__control-label">Chords</span>
             </label>
           </div>
+          {!layout.fits && !paginated && (
+            <fieldset className="song-view__control-group" aria-label="Auto-scroll">
+              <span className="song-view__control-label">Scroll</span>
+              <div className="song-view__buttons">
+                <button
+                  type="button"
+                  className={`song-view__btn ${autoScroll ? "song-view__btn--active" : ""}`}
+                  aria-pressed={autoScroll}
+                  title={autoScroll ? "Pause auto-scroll" : "Start hands-free auto-scroll"}
+                  onClick={() => setAutoScroll((prev) => !prev)}
+                >
+                  {autoScroll ? "Pause" : "Auto-scroll"}
+                </button>
+                <select
+                  aria-label="Auto-scroll speed"
+                  className="song-view__select"
+                  value={scrollSpeed}
+                  onChange={(e) => setScrollSpeed(Number(e.target.value) as 1 | 2 | 3)}
+                >
+                  <option value={1}>Slow</option>
+                  <option value={2}>Medium</option>
+                  <option value={3}>Fast</option>
+                </select>
+              </div>
+            </fieldset>
+          )}
+          {extraControls}
           {compactControls && (
             <button
               type="button"

@@ -149,6 +149,10 @@ export const SongPage = () => {
   );
   const setCount = songSetCounts.get(id ?? "") ?? 0;
   const hasTempo = isValidTempo(readingDetails.bpm);
+  const songCapo = useMemo(() => {
+    const capo = song?.content ? extractMetadata(song.content).capo : undefined;
+    return capo && capo > 0 ? capo : undefined;
+  }, [song]);
   const performanceReturn =
     searchParams.get("from") === "performance"
       ? occurrence.list
@@ -566,12 +570,62 @@ export const SongPage = () => {
           <div className="song-page__title-row">
             <h1 className="song-page__title song-page__title--reading">{song.title || "Untitled"}</h1>
             {song.artist && <span className="song-page__artist">by {song.artist}</span>}
+            {occurrence.list && (
+              <nav className="song-page__set-nav" aria-label="Setlist song navigation">
+                <Link
+                  to={
+                    occurrenceIndex > 0
+                      ? `/song/${occurrence.list.songIds[occurrenceIndex - 1]}?setlist=${occurrence.list.id}&occurrence=${occurrenceIndex - 1}`
+                      : "#"
+                  }
+                  className="song-page__set-step"
+                  aria-disabled={occurrenceIndex <= 0}
+                  tabIndex={occurrenceIndex <= 0 ? -1 : undefined}
+                  aria-label="Previous song in setlist"
+                  title="Previous song in setlist"
+                  onClick={(e) => {
+                    if (occurrenceIndex <= 0) e.preventDefault();
+                  }}
+                >
+                  <ActionIcon name="chevronLeft" />
+                </Link>
+                <Link
+                  to={`/setlist/${occurrence.list.id}?song=${occurrenceIndex}`}
+                  className="song-page__set-pos"
+                  title={`Open setlist: ${occurrence.list.name}`}
+                >
+                  {occurrenceIndex + 1}/{occurrence.list.songIds.length}
+                </Link>
+                <Link
+                  to={
+                    occurrenceIndex < occurrence.list.songIds.length - 1
+                      ? `/song/${occurrence.list.songIds[occurrenceIndex + 1]}?setlist=${occurrence.list.id}&occurrence=${occurrenceIndex + 1}`
+                      : "#"
+                  }
+                  className="song-page__set-step"
+                  aria-disabled={occurrenceIndex >= occurrence.list.songIds.length - 1}
+                  tabIndex={occurrenceIndex >= occurrence.list.songIds.length - 1 ? -1 : undefined}
+                  aria-label="Next song in setlist"
+                  title="Next song in setlist"
+                  onClick={(e) => {
+                    if (occurrenceIndex >= (occurrence.list?.songIds.length ?? 0) - 1) e.preventDefault();
+                  }}
+                >
+                  <ActionIcon name="chevronRight" />
+                </Link>
+              </nav>
+            )}
             <Link className="song-page__set-count" to={`/setlists?q=${encodeURIComponent(id ?? "")}`}>
               In {setCount} {setCount === 1 ? "setlist" : "setlists"}
             </Link>
             <span className="song-page__meta-tag song-page__key" title="Key">
               {readingDetails.key}
             </span>
+            {songCapo && (
+              <span className="song-page__meta-tag song-page__capo-note" title="Capo setting from ChordPro source">
+                Capo {songCapo}
+              </span>
+            )}
             {hasTempo ? (
               <TempoIndicator bpm={readingDetails.bpm} time={readingDetails.time} badge />
             ) : (

@@ -16,10 +16,10 @@ test("perform a repeated setlist, paginate, remember position and pulse tempo", 
     const list = await db.addSetlist({ name: "Repeated gig", songIds: [song, song], tags: [] });
     return { song, list };
   }, new URL(page.url()).pathname);
+  await page.goto("./settings");
+  await page.getByLabel("Reading mode").selectOption("pages");
   await page.goto(`./perform/setlist/${list}`);
   await expect(page.getByRole("heading", { name: "Performance fixture" })).toBeVisible();
-  await page.getByRole("button", { name: "Performance options", exact: true }).click();
-  await page.getByLabel("Reading mode").selectOption("pages");
   await expect(page.getByRole("button", { name: "Next page" })).toBeEnabled();
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByText(/Page 2 \/ /)).toBeVisible();
@@ -146,9 +146,9 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
     await page.locator(".performance-page__bar").evaluate((el) => el.getBoundingClientRect().height),
   ).toBeLessThanOrEqual(76);
   await expect(page.getByRole("button", { name: /Next song|Previous song/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Performance options", exact: true }).click();
+  await page.getByRole("button", { name: "Song controls", exact: true }).click();
   await page.getByLabel("Beat division").selectOption("8/8");
-  await page.getByRole("button", { name: "Close performance options" }).click();
+  await page.getByRole("button", { name: "Song controls", exact: true }).click();
   await expect(page.locator(".tempo-indicator__dots > span")).toHaveCount(8);
   await page.getByRole("button", { name: "Stop visual tempo at 120 BPM" }).click();
   await page.getByRole("button", { name: "Start visual tempo at 120 BPM" }).click();
@@ -193,9 +193,9 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
   await swipe(140, 0);
   await expect(page.getByRole("heading", { name: "First synthetic song" })).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole("button", { name: "Performance options", exact: true }).click();
+  await page.getByRole("button", { name: "Song controls", exact: true }).click();
   await page.getByLabel("Beat division").selectOption("6/8");
-  await page.getByRole("button", { name: "Close performance options" }).click();
+  await page.getByRole("button", { name: "Song controls", exact: true }).click();
   await expect(page.locator(".tempo-indicator__dots > span")).toHaveCount(6);
   await expect(toolbar).toHaveCount(1);
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
@@ -205,7 +205,7 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
     await page.setViewportSize({ width, height: 900 });
     expect(await toolbar.evaluate((el) => el.getBoundingClientRect().height)).toBe(54);
     await expect(toolbar.getByRole("button", { name: "Fullscreen", exact: true })).toBeVisible();
-    await expect(toolbar.getByRole("button", { name: "Performance options", exact: true })).toBeVisible();
+    await expect(toolbar.getByRole("button", { name: "Song controls", exact: true })).toBeVisible();
     expect(await page.locator(".song-view__wrapper").evaluate((el) => el.getBoundingClientRect().top)).toBe(54);
     expect(await toolbar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
     await page.screenshot({ path: `reports/performance/navbar-${width}.png` });
@@ -220,9 +220,9 @@ test("compact performance header, meter dots, keyboard and swipe navigation", as
   await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true);
   await expect(page.locator(".performance-page > .performance-page__bar")).toBeVisible();
-  await page.getByRole("button", { name: "Performance options", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Performance options" })).toBeVisible();
-  await page.getByRole("button", { name: "Close performance options" }).click();
+  await page.getByRole("button", { name: "Song controls", exact: true }).click();
+  await expect(page.locator(".song-view__controls")).toBeVisible();
+  await page.getByRole("button", { name: "Song controls", exact: true }).click();
   await page.getByRole("button", { name: "Exit fullscreen" }).click();
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false);
   await expect(toolbar).toBeVisible();

@@ -1,14 +1,26 @@
 import { useEffect, useState } from "react";
+import {
+  PERFORMANCE_AWAKE_KEY,
+  PERFORMANCE_SETTINGS_EVENT,
+  savedKeepScreenAwake,
+  saveKeepScreenAwake,
+} from "../utils/performanceSettings";
 
 export function useWakeLock() {
-  const [enabled, setEnabled] = useState(() => {
-    try {
-      return localStorage.getItem("performance_awake") === "true";
-    } catch {
-      return false;
-    }
-  });
+  const [enabled, setEnabled] = useState(savedKeepScreenAwake);
   const [status, setStatus] = useState("Off");
+  useEffect(() => {
+    const sync = () => setEnabled(savedKeepScreenAwake());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === PERFORMANCE_AWAKE_KEY) sync();
+    };
+    window.addEventListener(PERFORMANCE_SETTINGS_EVENT, sync);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(PERFORMANCE_SETTINGS_EVENT, sync);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
   useEffect(() => {
     if (!enabled) {
       setStatus("Off");
@@ -61,11 +73,7 @@ export function useWakeLock() {
     status,
     toggle: () => {
       setEnabled((value) => {
-        try {
-          localStorage.setItem("performance_awake", String(!value));
-        } catch {
-          /* Optional preference. */
-        }
+        saveKeepScreenAwake(!value);
         return !value;
       });
     },

@@ -118,7 +118,7 @@ test("changing beat division onstage preserves lyrics saved in another tab", asy
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".song-view__content")).toContainText("Synthetic revised line");
 
-  await stage.getByRole("button", { name: "Performance options" }).click();
+  await stage.getByRole("button", { name: "Song controls", exact: true }).click();
   await stage.getByLabel("Beat division").selectOption("6/8");
   await expect(stage.getByLabel("Beat division")).toHaveValue("6/8");
   await expect(stage.locator(".song-view__content")).toContainText("Synthetic original line");
@@ -186,8 +186,7 @@ test("onstage transpose cannot overwrite a setlist reordered in another tab", as
   await page.getByRole("button", { name: "Move song 1 down" }).click();
   await expect(page.locator(".setlists-page__song").first()).toContainText("Mountain Road");
 
-  await stage.getByRole("button", { name: "Performance options" }).click();
-  await stage.getByRole("button", { name: "Song controls" }).click();
+  await stage.getByRole("button", { name: "Song controls", exact: true }).click();
   await stage.getByRole("button", { name: "+1", exact: true }).click();
   await expect(stage.getByRole("alert")).toContainText("The setlist changed elsewhere");
   await expect(stage.getByRole("heading", { name: "Harbor Lights" })).toBeVisible();

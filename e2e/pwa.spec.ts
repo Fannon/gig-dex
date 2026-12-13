@@ -99,7 +99,7 @@ test("performance wake lock is remembered, retried and released on exit", async 
         request: async () => {
           requests++;
           document.documentElement.dataset.wakeRequests = String(requests);
-          if (requests === 1) throw new Error("Device denied wake lock");
+          if (document.documentElement.dataset.denyWake === "true") throw new Error("Device denied wake lock");
           const lock = new EventTarget();
           return Object.assign(lock, {
             release: async () => {
@@ -112,21 +112,30 @@ test("performance wake lock is remembered, retried and released on exit", async 
     });
   });
   await seedLibrary(page);
+  const songUrl = page.url();
+  await page.goto("./settings");
+  const toggle = page.getByLabel("Keep screen awake");
+  await toggle.check();
+  await expect(toggle).toBeChecked();
+  await page.goto(songUrl);
+  await page.evaluate(() => {
+    document.documentElement.dataset.denyWake = "true";
+  });
   await page.getByRole("link", { name: "Perform", exact: true }).click();
-  await page.getByRole("button", { name: "Performance options", exact: true }).click();
-  const toggle = page.getByRole("button", { name: "Keep screen awake" });
-  await toggle.click();
-  await expect(page.getByText("Screen: Unavailable — tap Retry")).toBeVisible();
-  await page.getByRole("button", { name: "Retry wake lock" }).click();
-  await expect(page.getByText("Screen: Active")).toBeVisible();
+  const retryBtn = page.getByRole("button", { name: /Retry wake lock/i });
+  await expect(retryBtn).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.dataset.denyWake = "false";
+  });
+  await retryBtn.click();
+  await expect(retryBtn).not.toBeVisible();
   await page.screenshot({ path: "reports/pwa/performance-tablet.png" });
-  await page.getByRole("button", { name: "Close performance options" }).click();
   await page.getByRole("link", { name: "← Exit" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-wake-released", "true");
   await page.getByRole("link", { name: "Perform", exact: true }).click();
-  await page.getByRole("button", { name: "Performance options", exact: true }).click();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Screen: Active")).toBeVisible();
+  await expect(retryBtn).not.toBeVisible();
+  await page.goto("./settings");
+  await expect(page.getByLabel("Keep screen awake")).toBeChecked();
 });
 
 test("a failed route download shows a recovery view with the library preserved", async ({ page, context }) => {

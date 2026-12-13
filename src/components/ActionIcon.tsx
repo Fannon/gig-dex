@@ -13,6 +13,7 @@ const paths = {
     "M10 3h4l.5 2.4 1.6.9 2.3-.8 2 3.5-1.8 1.6v1.8l1.8 1.6-2 3.5-2.3-.8-1.6.9L14 20h-4l-.5-2.4-1.6-.9-2.3.8-2-3.5 1.8-1.6v-1.8L3.6 9l2-3.5 2.3.8 1.6-.9L10 3Zm2 5.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
   edit: "M15 5l4 4M4 20l4-1L20 7a3 3 0 0 0-4-4L5 15z",
   perform: "M8 4l12 8-12 8z",
+  pause: "M7 5h4v14H7zm6 0h4v14h-4z",
   delete: "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7",
   cancel: "M6 6l12 12M6 18L18 6",
   save: "M4 12l5 5L20 6",
@@ -25,6 +26,10 @@ const paths = {
   open: "M7 17L17 7M9 7h8v8",
   arrowUp: "M12 19V5m-6 6 6-6 6 6",
   arrowDown: "M12 5v14m-6-6 6 6 6-6",
+  chevronLeft: "M15 18l-6-6 6-6",
+  chevronRight: "M9 18l6-6-6-6",
+  grid: "M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z",
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
   info: "M12 11v6M12 7h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
 };
 export function ActionIcon({ name }: { name: keyof typeof paths }) {

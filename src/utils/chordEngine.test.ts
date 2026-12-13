@@ -238,4 +238,21 @@ describe("simple editor fidelity", () => {
     expect(simpleEditorChanges("[*Rit.]Slow [C]down")).toContain("annotations such as [*Rit.]");
     expect(simpleEditorChanges("[C°]Diminished")).toEqual(["some chords"]);
   });
+
+  it("marks parenthesized chords as optional for subdued styling", () => {
+    const parsed = parseChordPro("[G]Main line [(Am7)]turnaround [(C)]");
+    const doc = document.createElement("div");
+    doc.innerHTML = parsed.html;
+    const chords = Array.from(doc.querySelectorAll(".chord"))
+      .filter((el) => el.textContent)
+      .map((el) => ({
+        text: el.textContent,
+        optional: el.classList.contains("chord--optional"),
+      }));
+    expect(chords).toEqual([
+      { text: "G", optional: false },
+      { text: "(Am7)", optional: true },
+      { text: "(C)", optional: true },
+    ]);
+  });
 });

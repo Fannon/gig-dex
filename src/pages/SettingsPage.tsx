@@ -5,6 +5,16 @@ import { DataManagement } from "../components/DataManagement";
 import { PwaSettings } from "../components/PwaSettings";
 import { useReadingPreferences } from "../hooks/useReadingPreferences";
 import {
+  type PedalPreset,
+  type PerformanceReadingMode,
+  savedKeepScreenAwake,
+  savedPedalPreset,
+  savedPerformanceMode,
+  saveKeepScreenAwake,
+  savePedalPreset,
+  savePerformanceMode,
+} from "../utils/performanceSettings";
+import {
   applyMaximumFontSize,
   applyMinimumFontSize,
   maximumFontSizes,
@@ -21,6 +31,10 @@ export const SettingsPage = () => {
   const [maximumFontSize, setMaximumFontSize] = useState(savedMaximumFontSize);
   const [readingTheme, setReadingTheme] = useState(savedReadingTheme);
   const [reading, setReading] = useReadingPreferences();
+  const [performanceMode, setPerformanceMode] = useState(savedPerformanceMode);
+  const [pedalPreset, setPedalPreset] = useState(savedPedalPreset);
+  const [keepAwake, setKeepAwake] = useState(savedKeepScreenAwake);
+  const [pedalTest, setPedalTest] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const sections = ["appearance", "library", "sync", "offline", "about"] as const;
   type Section = (typeof sections)[number];
@@ -62,7 +76,7 @@ export const SettingsPage = () => {
                 }}
               >
                 <option value="black">Pure black</option>
-                <option value="violet">Dark violet</option>
+                <option value="violet">Soft dark (low glare)</option>
                 <option value="light">Light</option>
               </select>
             </label>
@@ -147,6 +161,103 @@ export const SettingsPage = () => {
               standard chords are shown. Number notation needs a song key. Auto-fit picks the largest size between the
               minimum and maximum font that fits, using up to your column limit. Songs that cannot fit scroll in one
               column; wrapping keeps wide lyrics readable.
+            </p>
+          </section>
+          <section className="settings-page__section settings-page__appearance settings-page__card">
+            <h2>Performance &amp; stage</h2>
+            <label>
+              Reading mode
+              <select
+                aria-label="Reading mode"
+                value={performanceMode}
+                onChange={(event) => {
+                  const value = event.target.value as PerformanceReadingMode;
+                  setPerformanceMode(value);
+                  savePerformanceMode(value);
+                }}
+              >
+                <option value="auto">Fit screen</option>
+                <option value="scroll">Continuous scroll</option>
+                <option value="pages">Turn pages</option>
+              </select>
+            </label>
+            <label>
+              Foot pedal
+              <select
+                aria-label="Foot pedal preset"
+                value={pedalPreset}
+                onChange={(event) => {
+                  const value = event.target.value as PedalPreset;
+                  setPedalPreset(value);
+                  savePedalPreset(value);
+                }}
+              >
+                <option value="standard">PageUp / PageDown (pages &amp; songs)</option>
+                <option value="songs">PageUp / PageDown (songs only)</option>
+                <option value="single">Space / Backspace (single pedal)</option>
+              </select>
+            </label>
+            <div className="settings-page__pedal-row">
+              <span>Test pedal</span>
+              <button
+                type="button"
+                className="settings-page__pedal-test"
+                onKeyDown={(event) => {
+                  if (
+                    [
+                      "PageDown",
+                      "PageUp",
+                      " ",
+                      "Backspace",
+                      "ArrowRight",
+                      "ArrowLeft",
+                      "ArrowDown",
+                      "ArrowUp",
+                    ].includes(event.key)
+                  ) {
+                    event.preventDefault();
+                    const action =
+                      event.key === "PageDown"
+                        ? pedalPreset === "songs"
+                          ? "Next song"
+                          : "Next (Page/Song)"
+                        : event.key === "PageUp"
+                          ? pedalPreset === "songs"
+                            ? "Previous song"
+                            : "Prev (Page/Song)"
+                          : event.key === " "
+                            ? pedalPreset === "single"
+                              ? "Next (Single pedal)"
+                              : "Unmapped in this preset"
+                            : event.key === "Backspace"
+                              ? pedalPreset === "single"
+                                ? "Prev (Single pedal)"
+                                : "Unmapped in this preset"
+                              : event.key === "ArrowRight" || event.key === "ArrowDown"
+                                ? "Next song"
+                                : "Previous song";
+                    setPedalTest(`${event.key === " " ? "Space" : event.key} → ${action}`);
+                  }
+                }}
+              >
+                {pedalTest || "Focus here and press a pedal key…"}
+              </button>
+            </div>
+            <label>
+              Keep screen awake
+              <input
+                type="checkbox"
+                aria-label="Keep screen awake"
+                checked={keepAwake}
+                onChange={(event) => {
+                  setKeepAwake(event.target.checked);
+                  saveKeepScreenAwake(event.target.checked);
+                }}
+              />
+            </label>
+            <p className="settings-page__hint">
+              Automatically requests a screen wake lock while performing. Use Song controls in Performance mode for
+              per-song Transpose and Beat division, or press J to jump by number.
             </p>
           </section>
         </div>

@@ -55,6 +55,8 @@ function safeFormattedHtml(html: string): string {
     }
     for (const attribute of Array.from(element.attributes))
       if (attribute.name !== "class") element.removeAttribute(attribute.name);
+    if (element.classList.contains("chord") && /^\([^)]+\)$/.test((element.textContent ?? "").trim()))
+      element.classList.add("chord--optional");
   }
   return template.innerHTML;
 }

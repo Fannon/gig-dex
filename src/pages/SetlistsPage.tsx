@@ -18,12 +18,14 @@ import {
   type Song,
   updateSetlist,
 } from "../db";
+import { useReadingPreferences } from "../hooks/useReadingPreferences";
 import { useUnsavedEdits } from "../hooks/useUnsavedEdits";
 import { displayCalendarDate, isCalendarDate, localCalendarDate } from "../utils/calendarDate";
 import { confirmAction, discardChangesRequest } from "../utils/confirm";
 import { EditConflict, requireUnchanged } from "../utils/editConflict";
 import { createLibrarySearch } from "../utils/librarySearch";
 import { recordFingerprint } from "../utils/recordFingerprint";
+import { summarizeSetlistPacing } from "../utils/setlistPacing";
 import {
   defaultSongSetting,
   effectiveTranspose,
@@ -32,6 +34,7 @@ import {
   requireSameSetlistEntries,
   setlistEntriesVersion,
   settingLabel,
+  songSettingDetails,
 } from "../utils/setlistSettings";
 import { readSongDrag, songDragType, writeSongDrag } from "../utils/songDrag";
 import { showToast } from "../utils/toast";
@@ -131,6 +134,22 @@ export const SetlistsPage = () => {
   const selected = setlists.find((list) => list.id === id) ?? (!id ? filtered[0] : undefined);
   const songMap = useMemo(() => new Map(songs.map((song) => [song.id, song])), [songs]);
   const preview = selected ? songMap.get(selected.songIds[songIndex]) : undefined;
+  const [{ chordMode }] = useReadingPreferences();
+  const keyFlow = useMemo(() => {
+    if (!selected?.songIds.length) return [];
+    return selected.songIds
+      .map((songId, idx) => {
+        const song = songMap.get(songId);
+        if (!song) return null;
+        return songSettingDetails(song, selected.songSettings?.[idx], chordMode).key;
+      })
+      .filter((key): key is string => !!key && key !== "Unknown key");
+  }, [selected, songMap, chordMode]);
+  const pacing = useMemo(
+    () =>
+      selected?.songIds.length ? summarizeSetlistPacing(selected.songIds.map((songId) => songMap.get(songId))) : null,
+    [selected, songMap],
+  );
   const originalDraft = draft?.original;
   const dirtyDraft =
     !!draft &&
@@ -468,6 +487,18 @@ export const SetlistsPage = () => {
               <span className="setlists-page__meta">
                 {selected.songIds.length} {selected.songIds.length === 1 ? "song" : "songs"}
               </span>
+              {pacing && (
+                <span
+                  className="setlists-page__meta"
+                  title={
+                    pacing.estimatedCount
+                      ? `Includes ~3:30 estimate for ${pacing.estimatedCount} ${pacing.estimatedCount === 1 ? "song" : "songs"} without duration`
+                      : "Total duration from song metadata"
+                  }
+                >
+                  {pacing.formattedDuration}
+                </span>
+              )}
               {selected.date && (
                 <time className="setlists-page__meta" dateTime={selected.date}>
                   {displayCalendarDate(selected.date)}
@@ -599,6 +630,24 @@ export const SetlistsPage = () => {
                 </button>
               </div>
               {selected.description && <p className="setlists-page__description-banner">{selected.description}</p>}
+              {(keyFlow.length > 1 || (pacing && pacing.knownTempos.length > 0)) && (
+                <div className="setlists-page__key-flow">
+                  {keyFlow.length > 1 && (
+                    <span className="setlists-page__flow-group">
+                      <span className="setlists-page__key-flow-label">Key flow</span>{" "}
+                      <span className="setlists-page__key-flow-list">{keyFlow.join(" → ")}</span>
+                    </span>
+                  )}
+                  {pacing && pacing.knownTempos.length > 0 && (
+                    <span className="setlists-page__flow-group">
+                      <span className="setlists-page__key-flow-label">Tempo</span>{" "}
+                      <span className="setlists-page__tempo-flow-list">
+                        {pacing.tempos.map((t) => (t === null ? "—" : t)).join(" → ")} BPM
+                      </span>
+                    </span>
+                  )}
+                </div>
+              )}
               <ol
                 className="setlists-page__songs"
                 onDragOver={(event) => dragOver(event, selected.songIds.length)}
@@ -691,37 +740,6 @@ export const SetlistsPage = () => {
                     </li>
                   );
                 })}
-                <li className="setlists-page__drop-zones">
-                  <div className="setlists-page__drop-end" data-active={dropSlot === selected.songIds.length}>
-                    Drop here to move to end
-                  </div>
-                  {/* biome-ignore lint/a11y/noStaticElementInteractions: Remove buttons on each row provide keyboard access. */}
-                  <div
-                    className="setlists-page__drop-remove"
-                    onDragOver={(event) => dragOver(event, -1)}
-                    data-active={dropSlot === -1}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setDropSlot(null);
-                      const source = readSongDrag(event);
-                      if (source?.listId !== selected.id || source.index === undefined) return;
-                      const removedIndex = source.index;
-                      void mutate(async () => {
-                        if (source.entriesVersion) requireSameSetlistEntries(source.entriesVersion, selected);
-                        if (selected.songIds[removedIndex] !== source.songId)
-                          throw new Error("Setlist order changed during drag");
-                        await saveSongs(
-                          selected.songIds.filter((_, i) => i !== removedIndex),
-                          songIndex > removedIndex ? songIndex - 1 : songIndex,
-                          occurrenceSettings(selected).filter((_, i) => i !== removedIndex),
-                        );
-                      });
-                    }}
-                  >
-                    Drop here to remove
-                  </div>
-                </li>
               </ol>
             </>
           ) : (

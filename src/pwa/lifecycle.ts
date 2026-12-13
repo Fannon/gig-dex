@@ -5,6 +5,16 @@ interface InstallEvent extends Event {
   prompt(): Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
+interface NavigatorWithInstall extends Navigator {
+  install?: (installUrl?: string, manifestId?: string) => Promise<{ manifestId?: string } | undefined>;
+}
+const isStandaloneDisplay = () =>
+  typeof window !== "undefined" &&
+  (window.matchMedia?.("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true);
+const supportsWebInstall = () =>
+  typeof navigator !== "undefined" && typeof (navigator as NavigatorWithInstall).install === "function";
+
 export interface PwaState {
   ready: boolean;
   online: boolean;
@@ -14,6 +24,8 @@ export interface PwaState {
   blockReasons: UpdateBlockReason[];
   updateQueued: boolean;
   installable: boolean;
+  installed: boolean;
+  webInstallSupported: boolean;
   error: string;
 }
 let state: PwaState = {
@@ -24,7 +36,9 @@ let state: PwaState = {
   blocked: false,
   blockReasons: [],
   updateQueued: false,
-  installable: false,
+  installable: !isStandaloneDisplay() && supportsWebInstall(),
+  installed: isStandaloneDisplay(),
+  webInstallSupported: supportsWebInstall(),
   error: "",
 };
 const listeners = new Set<() => void>();
@@ -93,16 +107,27 @@ export function blockPwaUpdate(reason: UpdateBlockReason = "operation") {
 export function startPwa() {
   if (started) return;
   started = true;
+  const standaloneQuery = window.matchMedia?.("(display-mode: standalone)");
+  const syncInstallState = () => {
+    const installed = isStandaloneDisplay();
+    patch({
+      installed,
+      webInstallSupported: supportsWebInstall(),
+      installable: !installed && (!!installEvent || supportsWebInstall()),
+    });
+  };
+  syncInstallState();
+  standaloneQuery?.addEventListener?.("change", syncInstallState);
   window.addEventListener("online", () => patch({ online: true }));
   window.addEventListener("offline", () => patch({ online: false }));
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     installEvent = event as InstallEvent;
-    patch({ installable: true });
+    patch({ installable: !isStandaloneDisplay() });
   });
   window.addEventListener("appinstalled", () => {
     installEvent = undefined;
-    patch({ installable: false });
+    patch({ installable: false, installed: true });
   });
   if (!import.meta.env.PROD) return;
   if (!("serviceWorker" in navigator)) {
@@ -157,13 +182,26 @@ export async function checkPwaUpdate() {
 }
 export async function installPwa() {
   const event = installEvent;
-  if (!event) return;
+  if (event) {
+    try {
+      await event.prompt();
+      const choice = await event.userChoice;
+      if (choice.outcome === "accepted") patch({ installed: true, installable: false });
+    } finally {
+      installEvent = undefined;
+      patch({ installable: !isStandaloneDisplay() && supportsWebInstall() });
+    }
+    return;
+  }
+  const webInstall = (navigator as NavigatorWithInstall).install;
+  if (typeof webInstall !== "function") return;
   try {
-    await event.prompt();
-    await event.userChoice;
-  } finally {
-    installEvent = undefined;
-    patch({ installable: false });
+    await webInstall.call(navigator);
+    patch({ installed: true, installable: false });
+  } catch (error) {
+    // User cancellation should leave the install button available without surfacing an error.
+    if (error instanceof DOMException && error.name === "AbortError") return;
+    throw error;
   }
 }
 export async function applyPwaUpdate() {

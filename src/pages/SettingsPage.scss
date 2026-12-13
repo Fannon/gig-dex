@@ -306,8 +306,10 @@
  .settings-page__sync-box .settings-page__option { align-items: flex-start; .settings-page__option-text { flex-basis: 100%; } }
 }
 
-.settings-page__appearance { max-width: 680px; }
-.settings-page__appearance > label { display: grid; grid-template-columns: minmax(100px, 140px) minmax(0, 1fr); align-items: center; gap: 12px; margin: 8px 0; select { justify-self: start; max-width: 100%; } input[type=checkbox] { justify-self: start; width: 20px; height: 20px; accent-color: var(--color-primary); } }
+.settings-page__appearance { max-width: 680px; margin-bottom: 1.25rem; }
+.settings-page__appearance > label,
+.settings-page__pedal-row { display: grid; grid-template-columns: minmax(100px, 140px) minmax(0, 1fr); align-items: center; gap: 12px; margin: 8px 0; select { justify-self: start; max-width: 100%; } input[type=checkbox] { justify-self: start; width: 20px; height: 20px; accent-color: var(--color-primary); } span { color: var(--text-primary); } }
+.settings-page__pedal-test { justify-self: start; min-height: 38px; padding: 0.45rem 0.75rem; border: 1px dashed var(--settings-control-border); border-radius: 8px; background: var(--bg-secondary); color: var(--text-secondary); font-size: 0.85rem; text-align: left; cursor: pointer; &:focus-visible { outline: 2px solid var(--color-accent); color: var(--text-primary); } }
 .settings-page__hint { font-size: .85rem; color: var(--text-secondary); line-height: 1.45; margin: .75rem 0 0; }
 
 .settings-page__tabs {
@@ -383,15 +385,15 @@
 .settings-page__sync-error { overflow-wrap: anywhere; }
 
 :root[data-reading-theme=violet] .settings-page {
-  --bg-primary: #0f0f23;
-  --bg-secondary: #19192e;
-  --bg-elevated: #252540;
-  --text-primary: #f2f1f8;
-  --text-secondary: #b4b2cc;
-  --text-muted: #a2a0bc;
+  --bg-primary: #0b0d12;
+  --bg-secondary: #12151d;
+  --bg-elevated: #1a1e29;
+  --text-primary: #f4f4f6;
+  --text-secondary: #a1a4b3;
+  --text-muted: #8f93a3;
   --border-color: rgba(255, 255, 255, 0.1);
-  --settings-control-border: #5d5a7a;
-  background: linear-gradient(180deg, #0f0f23 0%, #1a1a2e 100%);
+  --settings-control-border: #55596b;
+  background: var(--bg-primary);
 }
 
 :root[data-reading-theme=light] .settings-page {
@@ -462,7 +464,7 @@
   margin-bottom: .75rem;
   padding: .75rem 1rem;
   background: var(--bg-elevated);
-  border-left: 3px solid var(--color-accent);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   strong { flex-basis: 100%; font-weight: 500; color: var(--color-accent); }
   span { color: var(--text-secondary); font-size: .85rem; }
