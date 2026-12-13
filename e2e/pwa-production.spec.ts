@@ -117,12 +117,17 @@ test("production upgrade waits for editors and readers across tabs; offline rela
     await page.getByRole("button", { name: "Save", exact: true }).click();
     // Editing content invalidates the old reading signature; save a position for the reviewed song.
     await page.getByRole("link", { name: "Perform", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Offline tablet song" })).toBeVisible();
     await expect(page.locator(".song-view")).toHaveAttribute("data-layout", "scroll");
     await expect.poll(() => reader.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(100);
-    await reader.evaluate((node) => {
-      node.scrollTop = 450;
-    });
-    await expect.poll(() => reader.evaluate((node) => node.scrollTop)).toBe(450);
+    await expect
+      .poll(async () => {
+        await reader.evaluate((node) => {
+          node.scrollTop = 450;
+        });
+        return reader.evaluate((node) => node.scrollTop);
+      })
+      .toBe(450);
     await page.getByRole("link", { name: "← Exit" }).click();
     await other.close();
     await (await appStatus(page)).getByRole("button", { name: "Update and restart" }).click();

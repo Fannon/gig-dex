@@ -49,7 +49,7 @@ export function useSongReading(
           : offsets,
       );
       if (!restored) {
-        wrapper.scrollTop = ratio * range();
+        if (ratio > 0) wrapper.scrollTop = ratio * range();
         restored = true;
       }
       setPage(
