@@ -715,6 +715,7 @@
 @media (max-width: 380px) {
   // Keep the topbar on one line with all icons, including the update indicator, at 320px.
   .workspace-topbar {
+    padding-inline: 6px;
     gap: 2px;
 
     nav {
@@ -723,7 +724,8 @@
       a {
         gap: 0;
         min-width: 0;
-        padding-inline: 5px;
+        padding-inline: 4px;
+        font-size: 12px;
       }
     }
 
@@ -732,8 +734,8 @@
     .workspace-search-button,
     .pwa-status,
     .pwa-status > summary {
-      width: 34px;
-      min-width: 34px;
+      width: 32px;
+      min-width: 32px;
       padding-inline: 0;
     }
   }
